@@ -146,3 +146,9 @@ body.dw2m-highlight-a ::highlight(dw2m-sage-a),body.dw2m-highlight-b ::highlight
 #dw2m-root .dw2m-font-groups .dw2m-font{min-height:48px;padding:4px!important}
 #dw2m-root .dw2m-toolbar{white-space:normal;gap:4px}
 #dw2m-root .dw2m-toolbar>.dw2m-btn{font-size:11px!important;padding:5px 8px!important;min-height:32px}
+
+/* v0.2.8 · unified save button and template library */
+#dw2m-root .dw2m-studio-actions>.dw2m-btn{background:#302b2ce8!important;color:var(--dw2m-fg)!important;border-color:#ffffff28!important}
+#dw2m-root .dw2m-template-list{display:flex;flex-direction:column;gap:6px;padding:8px 0}
+#dw2m-root .dw2m-template-list .dw2m-row>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dw2m-root .dw2m-options .dw2m-meta{white-space:pre-wrap;overflow-wrap:anywhere}
