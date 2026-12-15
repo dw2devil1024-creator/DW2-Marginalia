@@ -81,3 +81,14 @@
 #dw2m-root .dw2m-font-sample{font-size:17px;text-align:center;padding:5px 0;line-height:1.4}
 #dw2m-root .dw2m-font-remove{margin:6px 0}
 #dw2m-root .dw2m-font-remove .dw2m-btn{white-space:normal;overflow-wrap:anywhere;font-size:11px!important}
+
+/* v0.2.2 · original layout gallery */
+#dw2m-root .dw2m-layout-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+#dw2m-root .dw2m-layout-choice{display:flex!important;flex-direction:column;align-items:stretch;gap:5px;min-width:0;white-space:normal!important;padding:5px!important;overflow:hidden}
+#dw2m-root .dw2m-layout-mini{height:51px;display:grid;place-items:center;border:1px solid;border-radius:3px;font:24px Georgia,serif}
+#dw2m-root .dw2m-layout-mini[data-layout=vertical]{writing-mode:vertical-rl;font-size:16px}
+#dw2m-root .dw2m-layout-mini[data-layout=film]{border-top:5px double;border-bottom:5px double}
+#dw2m-root .dw2m-layout-mini[data-layout=banner]{height:51px;box-shadow:inset 0 14px #ffffff25}
+#dw2m-root .dw2m-layout-mini[data-layout=brocade]{border:3px double}
+#dw2m-root .dw2m-font-slot{display:flex;flex-direction:column;gap:4px;min-width:0;text-align:center;padding:3px 0}
+#dw2m-root .dw2m-font-source{color:var(--dw2m-accent)!important;font-size:10px;text-decoration:underline;pointer-events:auto}
