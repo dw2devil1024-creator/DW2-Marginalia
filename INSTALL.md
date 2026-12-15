@@ -78,3 +78,6 @@ Custom local avatar option (256px square), preview/free-layout image replacement
 
 ## v0.4.0 — Éditorial
 Four fixed settings tabs, collapsible live typography/colour sample (not an exact template renderer), responsive desktop split layout, fixed save bar, compact avatar/source controls, visual template/colour gallery, local font and template management, day/night/system UI appearance, journal dashboard with real counts and inline 84-day activity, preserved subtitle. Existing settings, backups, image generation and selection logic remain. Custom colour controls remain background/foreground only. No new network dependencies. iOS integration not tested.
+
+## v0.4.1 — Editorial fidelity
+Correct root-state CSS selectors, custom accessible switch buttons, compact two-column provenance fields, lightweight icon header, three separate stats tiles, search icon, borderless role cards and heatmap, default book-icon cover with optional real avatar. Homepage filters and extra actions moved into a disclosure; data backup shortcut opens the existing data settings. Actual counts and dates retained. No changes to capture, storage or image export. iOS appearance still requires device verification.
