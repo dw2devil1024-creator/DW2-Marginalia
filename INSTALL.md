@@ -84,3 +84,6 @@ Correct root-state CSS selectors, custom accessible switch buttons, compact two-
 
 ## v0.4.2
 Restore avatar covers by default (one-time migration from v0.4.1's icon default; subsequent explicit icon choices retained). Restore Georgia serif statistics numerals while retaining the champagne colour. Matching circular settings/journal and close controls; the first switches to a book icon inside settings. Returning to the journal prompts to save pending settings, or stays in the editor. No changes to excerpt records or renderer. iOS visual verification pending.
+
+## v0.4.3
+Keep the existing role cover choice and original icon default, without forcing an avatar migration. Preserve the v0.4.2 Georgia statistics numerals and paired header navigation controls. No changes to saved excerpts or rendering. iOS visual verification pending.
