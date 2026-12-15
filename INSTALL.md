@@ -66,3 +66,6 @@ After existing online-font consent, automatically preload all configured font st
 
 ## v0.3.0
 Live HTML preview for the eight authorized original styles and imported templates; no html2canvas call or font/image network wait is required to show the card. Explicit save/share generates PNG only on request, with preview retained on export error. Static same-origin iframe document with restrictive CSP, sanitized template input, no executable template markup; no sandbox attribute on this trusted rendering frame so the rasterizer can create its own nested clone. Third-party resources remain restricted; optional fonts require existing consent. Bundled MIT html2canvas locally patched for clone-load polling and bounded font/image waits. Original DW2 Canvas path, selection, avatar and template storage retained. Actual iOS PNG export remains unverified.
+
+## v0.3.1
+Default card book title now uses the saved character/group display name instead of the raw TT chat filename. Applies to original, DW2 and imported templates through the shared card data. Author, excerpt user and editable chapter remain separate; manual source edits are preserved for the current card. Raw chat filename, scope and record storage are unchanged. Missing title defaults to 摘录; no cross-chat persona fallback.
