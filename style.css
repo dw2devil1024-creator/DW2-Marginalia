@@ -92,3 +92,7 @@
 #dw2m-root .dw2m-layout-mini[data-layout=brocade]{border:3px double}
 #dw2m-root .dw2m-font-slot{display:flex;flex-direction:column;gap:4px;min-width:0;text-align:center;padding:3px 0}
 #dw2m-root .dw2m-font-source{color:var(--dw2m-accent)!important;font-size:10px;text-decoration:underline;pointer-events:auto}
+
+/* v0.2.3: font samples are isolated from host theme typography */
+#dw2m-root .dw2m-font .dw2m-font-sample{font-size:17px!important;font-weight:400!important;line-height:1.45!important;letter-spacing:0!important;}
+#dw2m-root .dw2m-font-slot>.dw2m-font{width:100%!important;min-height:63px}
