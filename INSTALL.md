@@ -26,3 +26,6 @@ LocalStorage is device/origin-scoped, not encrypted and not isolated from other 
 - UTF-16 range exact
 - invalid backup rejected
 No DOM/WebKit integration tests have been run.
+
+## v0.1.1 hotfix
+Raised the isolated root stacking layer, explicit hit targets and hidden state; removed forced focus on open; added native extensions menu and settings launchers plus visible error fallback. Existing storage key and record format unchanged. Public repositories can now be installed/updated by Git URL. iOS interaction requires device verification.

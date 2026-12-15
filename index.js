@@ -32,13 +32,13 @@ const runtime = function runtime(C){
  const highlighter=!managed&&!!w.CSS?.highlights&&typeof w.Highlight==="function";
  let rows=[],pending=null,whole=false,selectionTimer=0,toastTimer=0,frame=0,observer=null,observed=null,editing=false,filter="all",query="",role="",readError="",previousFocus=null;
  let displayLimit=40, lastScope="";
- const root=el("div");root.id="dw2m-root";
- const launcher=button("",()=>{}, "dw2m-launcher");
+ const root=el("div");root.id="dw2m-root";root.dataset.ttMobileSurface="none";
+ const launcher=button("",openFromControl,"dw2m-launcher");
  // Use an independently labelled icon; no remote assets.
- launcher.replaceChildren(el("span","dw2m-launch-icon","❝"));launcher.setAttribute("aria-label","打开页间拾语");launcher.title="页间拾语";launcher.dataset.ttMobileSurface="free-window";
+ launcher.replaceChildren(el("span","dw2m-launch-icon","❝"));launcher.setAttribute("aria-label","打开页间拾语");launcher.title="页间拾语";launcher.dataset.ttMobileSurface="free-window";launcher.setAttribute("aria-expanded","false");launcher.setAttribute("aria-controls","dw2m-dialog");
  // button's click listener is explicitly attached below.
  const overlay=el("div","dw2m-overlay");overlay.hidden=true;overlay.dataset.ttMobileSurface="backdrop";
- const dialog=el("section","dw2m-dialog");dialog.dataset.ttMobileSurface="fullscreen-window";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label","页间拾语");dialog.tabIndex=-1;
+ const dialog=el("section","dw2m-dialog");dialog.id="dw2m-dialog";dialog.dataset.ttMobileSurface="fullscreen-window";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label","页间拾语");dialog.tabIndex=-1;
  const head=el("header","dw2m-head"),brand=el("div");brand.append(el("div","dw2m-title","Marginalia."),el("div","dw2m-kicker","DW2 / 页间拾语 · PRIVATE NOTES"));
  head.append(brand,button("×",close,"dw2m-close"));
  const notice=el("div","dw2m-notice");notice.setAttribute("role","status");notice.setAttribute("aria-live","polite");
@@ -64,9 +64,12 @@ const runtime = function runtime(C){
  function inspectSelection(){if(whole||!overlay.hidden)return;try{const s=w.getSelection();if(!s||s.isCollapsed||s.rangeCount!==1){return;}const r=s.getRangeAt(0),b=textBody(r.startContainer);pending=b?capture(b,r):null;}catch{pending=null;}bar.hidden=!pending;add.hidden=false;quick.hidden=false;cancel.textContent="取消";}
  function queue(){clearTimeout(selectionTimer);selectionTimer=setTimeout(inspectSelection,90);}
  function resetSelection(){pending=null;whole=false;bar.hidden=true;root.classList.remove("dw2m-picking");try{w.getSelection()?.removeAllRanges();}catch{}}
- function show(){if(overlay.hidden){previousFocus=d.activeElement;overlay.hidden=false;dialog.focus({preventScroll:true});}notice.textContent=readError;}
- function close(){overlay.hidden=true;editing=false;main.replaceChildren();try{if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});}catch{}}
+ function show(){if(overlay.hidden){previousFocus=d.activeElement;overlay.hidden=false;launcher.setAttribute("aria-expanded","true");}notice.textContent=readError;}
+ function close(){overlay.hidden=true;launcher.setAttribute("aria-expanded","false");editing=false;main.replaceChildren();try{if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});}catch{}}
  function openList(){resetSelection();read();editing=false;displayLimit=40;show();render();}
+ function openFromControl(ev){ev?.preventDefault();ev?.stopPropagation();try{if(overlay.hidden)openList();}catch(err){console.error("[DW2 Marginalia] open failed",err);show();main.replaceChildren(el("div","dw2m-empty","手札打开失败："+String(err?.message||err)),button("重试",()=>{close();openFromControl();}));tip("打开失败，请截图反馈");}}
+ let menuEntry=null,settingsEntry=null;
+ function installEntries(){const menu=d.getElementById("extensionsMenu");if(menu&&!menuEntry?.isConnected){menuEntry=el("div","list-group-item flex-container flexGap5 interactable");menuEntry.id="dw2m-menu-open";menuEntry.tabIndex=0;menuEntry.setAttribute("role","button");const icon=el("i","fa-solid fa-book-open");icon.setAttribute("aria-hidden","true");menuEntry.append(icon,el("span","","Marginalia · 页间拾语"));on(menuEntry,"click",openFromControl);on(menuEntry,"keydown",ev=>{if(ev.key==="Enter"||ev.key===" ")openFromControl(ev);});menu.append(menuEntry);}const host=d.getElementById("extensions_settings2")||d.getElementById("extensions_settings");if(host&&!settingsEntry?.isConnected){settingsEntry=el("div");settingsEntry.id="dw2m-settings";const title=el("div","","DW2 · Marginalia v0.1.1");const b=el("button","menu_button","打开页间拾语");b.type="button";on(b,"click",openFromControl);settingsEntry.append(title,b);host.append(settingsEntry);}}
  function openEditor(r,existing){resetSelection();editing=true;show();main.replaceChildren();const title=el("div","dw2m-row");title.append(button("‹ 手札",()=>{editing=false;render();}),el("span","dw2m-meta",r.character+" · 楼层 "+r.floor));main.append(title,el("div","dw2m-quote",r.text),el("div","dw2m-meta","我的批注"));
   const note=el("textarea","dw2m-field");note.value=r.note;note.maxLength=C.MAX;note.placeholder="记下这一刻的感想…";on(note,"input",()=>r.note=note.value);main.append(note);
   const colors=el("div","dw2m-row");for(const col of C.colors){const x=button({gold:"香槟",rose:"雾粉",sage:"灰绿"}[col],()=>{r.color=col;for(const n of $$("[data-color]",colors))n.setAttribute("aria-pressed",String(n.dataset.color===col));});x.dataset.color=col;x.setAttribute("aria-pressed",String(r.color===col));colors.append(x);}
@@ -100,8 +103,8 @@ const runtime = function runtime(C){
  function refresh(){frame=0;if(!highlighter)return;clearMarks();const scope=identity()?.scope;if(!scope)return;const chat=$("#chat");if(!chat)return;const loaded=new Set($$("#chat .mes[mesid]").map(n=>Number(n.getAttribute("mesid"))));const groups={gold:[],rose:[],sage:[]};for(const r of rows){if(r.scope!==scope||!loaded.has(r.floor))continue;const range=findRange(r);if(range)groups[r.color].push(range);}for(const c of C.colors)if(groups[c].length)w.CSS.highlights.set("dw2m-"+c,new w.Highlight(...groups[c]));}
  function schedule(){if(highlighter&&!frame)frame=w.requestAnimationFrame(refresh);}
  function bindChat(){const chat=$("#chat");if(observed===chat)return;observer?.disconnect();observed=chat;if(highlighter&&chat){observer=new MutationObserver(schedule);observer.observe(chat,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["mesid"]});}schedule();}
- function tick(){const now=identity()?.scope||"";if(lastScope!==now){lastScope=now;resetSelection();schedule();if(!overlay.hidden&&!editing&&filter==="current")render();}if(highlighter)bindChat();}
- on(launcher,"click",openList);
+ function tick(){installEntries();const now=identity()?.scope||"";if(lastScope!==now){lastScope=now;resetSelection();schedule();if(!overlay.hidden&&!editing&&filter==="current")render();}if(highlighter)bindChat();}
+ // The launcher click is registered once by button().
  on(overlay,"click",ev=>{if(ev.target===overlay)close();});
  on(d,"selectionchange",queue);on(d,"touchend",queue,{passive:true});on(d,"mouseup",queue);
  on(bar,"pointerdown",ev=>{if(ev.target.closest("button"))ev.preventDefault();});
@@ -110,7 +113,7 @@ const runtime = function runtime(C){
  on(d,"keydown",ev=>{if(ev.key==="Escape"){if(!overlay.hidden)close();else resetSelection();}});
  on(w,"storage",ev=>{if(ev.key===C.KEY){read();schedule();if(!overlay.hidden&&!editing)render();}});
  const timer=setInterval(tick,800);read();tick();schedule();
- function dispose(){ac.abort();clearInterval(timer);clearTimeout(toastTimer);clearTimeout(selectionTimer);observer?.disconnect();if(frame)w.cancelAnimationFrame(frame);clearMarks();root.remove();if(w[slot]===dispose)delete w[slot];}
+ function dispose(){ac.abort();clearInterval(timer);clearTimeout(toastTimer);clearTimeout(selectionTimer);observer?.disconnect();if(frame)w.cancelAnimationFrame(frame);clearMarks();menuEntry?.remove();settingsEntry?.remove();root.remove();if(w[slot]===dispose)delete w[slot];}
  w[slot]=dispose;return dispose;
 };
 let dispose = null;
