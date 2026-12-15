@@ -48,3 +48,6 @@ Raised the isolated root stacking layer, explicit hit targets and hidden state; 
 
 ## v0.2.4
 Preview-first excerpt studio; compact template/font/color drawer, source/text/size drawers, auto-remembered style settings, separate collection and annotation actions. Native TT getThumbnailUrl and rendered local avatar fallback, safe pixel-read probe to protect PNG export, per-avatar status and retry. Fixed single-node .at(-1) error in identity. Existing records retained; missing historical context is not replaced by another chat. Images still require actual iOS testing. No additional remote font providers or external avatar uploads.
+
+## v0.2.5
+Fix persisted single-element .at(-1) bug (the prior patch replacement-string semantics collapsed the double dollar selector); explicit querySelectorAll and index. Chat identity independent of optional avatar metadata. Rendered user image, native and legacy thumbnail URLs, same-origin fetch-to-blob and image onload fallback. Selection toolbar tracks range, retries after touch/mouse release; launcher opens current valid selection. No external avatar requests. Existing storage unchanged. Actual source functions regression-tested against empty/populated DOM and forced avatar failure. Device verification remains necessary.

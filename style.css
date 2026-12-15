@@ -124,3 +124,7 @@
 #dw2m-root .dw2m-quick-custom{display:flex;gap:15px}
 #dw2m-root .dw2m-quick-custom>.dw2m-setting{flex:1}
 #dw2m-root .dw2m-drawer-body .dw2m-setting-title{padding:5px 0 1px;border:0}
+
+/* v0.2.5: position tools near selection */
+#dw2m-root .dw2m-toolbar.dw2m-near-selection:not([hidden]){position:fixed!important;top:var(--dw2m-selection-top)!important;bottom:auto!important;left:50%!important;transform:translateX(-50%)!important;pointer-events:auto!important;z-index:14500!important}
+#dw2m-root .dw2m-toolbar .dw2m-btn{touch-action:manipulation!important;pointer-events:auto!important}

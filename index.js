@@ -49,11 +49,12 @@ const runtime = function runtime(C){
  const ctx=()=>{try{return w.SillyTavern?.getContext?.();}catch{return null;}};
  function safeAvatarName(v){return typeof v==="string"&&v.length<=512&&v!== "."&&v!==".."&&!/[\\/\x00-\x1f]/.test(v)?v:"";}
  function avatarFromImage(img,type){try{const u=new URL(img?.currentSrc||img?.src||"",w.location.href);if(u.origin!==w.location.origin)return "";if(u.pathname.endsWith("/thumbnail")&&u.searchParams.get("type")===type)return safeAvatarName(u.searchParams.get("file"));const dir=type==="persona"?"/User Avatars/":"/characters/";const p=decodeURIComponent(u.pathname);if(p.startsWith(dir))return safeAvatarName(p.slice(dir.length));}catch{}return "";}
- function latestAvatar(kind){const selector=kind==="user"?"#chat .mes[is_user='true'] .avatar img":"#chat .mes[is_user='false']:not([is_system='true']) .avatar img";return $(selector).at(-1)||null;}
+ function latestAvatar(kind){const selector=kind==="user"?"#chat .mes[is_user='true'] .avatar img":"#chat .mes[is_user='false']:not([is_system='true']) .avatar img";const nodes=d.querySelectorAll(selector);return nodes.length?nodes[nodes.length-1]:null;}
  function selectedPersona(){return $("#user_avatar_block .avatar-container.selected, #user_avatar_block .avatar.selected, #user_avatar_block .avatar-container.active, #user_avatar_block .avatar-container[aria-selected='true']");}
  function nativeThumbnail(kind,name){if(!safeAvatarName(name))return "";const type=kind==="user"?"persona":"avatar";try{const v=ctx()?.getThumbnailUrl?.(type,name);if(typeof v==="string"&&v)return v;}catch{}return "/thumbnail?type="+type+"&file="+encodeURIComponent(name);}
- function avatarContext(c,ref){const char=c?.characters?.[c.characterId],selected=selectedPersona(),userMsg=latestAvatar("user");const charName=safeAvatarName(char?.avatar);const candidates=[c?.userAvatar,w.user_avatar,selected?.getAttribute("data-avatar-id"),selected?.querySelector("[data-avatar-id]")?.getAttribute("data-avatar-id"),c?.chatMetadata?.persona,avatarFromImage(selected?.querySelector("img"),"persona"),avatarFromImage(userMsg,"persona")];const user=candidates.map(safeAvatarName).find(Boolean)||"";return {charAvatar:ref.kind==="character"?(charName||avatarFromImage(latestAvatar("char"),"avatar")):"",userAvatar:user,userName:String(c?.name1||w.name1||"").slice(0,300)};}
- function identity(){try{const ref=api?.chat?.current?.ref(),scope=C.scope(ref);if(!scope)return null;const c=ctx();const label=ref.kind==="group"?(c?.groups?.find?.(g=>String(g.id)===String(c.groupId))?.name||c?.name2||"群聊"):(c?.characters?.[c.characterId]?.name||c?.name2||"角色");return {scope,character:String(label).slice(0,300),chat:String(ref.fileName??ref.chatId).slice(0,1000),...avatarContext(c,ref)};}catch{return null;}}
+ function avatarContext(c,ref){const char=c?.characters?.[c.characterId],selected=selectedPersona(),userMsg=latestAvatar("user");const charName=safeAvatarName(char?.avatar);const candidates=[avatarFromImage(userMsg,"persona"),c?.userAvatar,w.user_avatar,selected?.getAttribute("data-avatar-id"),selected?.querySelector("[data-avatar-id]")?.getAttribute("data-avatar-id"),c?.chatMetadata?.persona,avatarFromImage(selected?.querySelector("img"),"persona"),avatarFromImage(userMsg,"persona")];const user=candidates.map(safeAvatarName).find(Boolean)||"";return {charAvatar:ref.kind==="character"?(charName||avatarFromImage(latestAvatar("char"),"avatar")):"",userAvatar:user,userName:String(c?.name1||w.name1||"").slice(0,300)};}
+ function identity(){try{const ref=api?.chat?.current?.ref(),scope=C.scope(ref);if(!scope)return null;const c=ctx();const label=ref.kind==="group"?(c?.groups?.find?.(g=>String(g.id)===String(c.groupId))?.name||c?.name2||"群聊"):(c?.characters?.[c.characterId]?.name||c?.name2||"角色");return {scope,character:String(label).slice(0,300),chat:String(ref.fileName??ref.chatId).slice(0,1000),};}catch{return null;}}
+ function withAvatars(i){if(!i)return null;try{return {...i,...avatarContext(ctx(),api.chat.current.ref())};}catch(e){console.warn("[DW2 Marginalia] avatar context",e);return {...i,charAvatar:"",userAvatar:"",userName:String(ctx()?.name1||"").slice(0,300)};}}
  const managed=api?.chatSurface?.isManagedOwnershipRequired?.()===true;
  const highlighter=!managed&&!!w.CSS?.highlights&&typeof w.Highlight==="function";
  let rows=[],pending=null,whole=false,selectionTimer=0,toastTimer=0,frame=0,observer=null,observed=null,editing=false,filter="all",query="",role="",readError="",previousFocus=null;
@@ -108,17 +109,20 @@ const runtime = function runtime(C){
   const all=d.createRange();all.selectNodeContents(b);const text=all.toString(),pre=d.createRange();pre.selectNodeContents(b);pre.setEnd(r.startContainer,r.startOffset);
   const raw=r.toString(),quote=raw.trim(),start=pre.toString().length+raw.length-raw.trimStart().length;
   if(!quote||quote.length>C.MAX||text.slice(start,start+quote.length)!==quote)return null;
-  return C.validate({...i,id:C.uid(),floor:Number(n),hash:C.hash(text),start,end:start+quote.length,text:quote,note:"",color:prefs.color,favorite:false,created:Date.now()});
+  return C.validate({...withAvatars(i),id:C.uid(),floor:Number(n),hash:C.hash(text),start,end:start+quote.length,text:quote,note:"",color:prefs.color,favorite:false,created:Date.now()});
  }
- function inspectSelection(){if(whole||!overlay.hidden)return;try{const s=w.getSelection();if(!s||s.isCollapsed||s.rangeCount!==1){return;}const r=s.getRangeAt(0),b=textBody(r.startContainer);pending=b?capture(b,r):null;}catch{pending=null;}bar.hidden=!pending;add.hidden=false;quick.hidden=false;cardButton.hidden=false;pointButton.hidden=!prefs.twoPoint;pointButton.textContent=firstAnchor?"设为结尾":"设为开头";cancel.textContent="取消";}
+ let selectionRetries=[];
+ function positionSelectionBar(r){try{const rects=r.getClientRects(),rect=rects.length?rects[rects.length-1]:r.getBoundingClientRect();if(!rect||(!rect.width&&!rect.height))return;const vv=w.visualViewport,h=vv?.height||w.innerHeight,top=vv?.offsetTop||0,bh=bar.offsetHeight||44;bar.style.setProperty("--dw2m-selection-top",Math.max(top+12,Math.min(rect.bottom+16,top+h-bh-96))+"px");bar.classList.add("dw2m-near-selection");}catch{}}
+ function inspectSelection(){if(whole||!overlay.hidden)return;try{const s=w.getSelection();if(!s||s.isCollapsed||!s.rangeCount){return;}const r=s.getRangeAt(0),b=textBody(r.startContainer);if(!b||!s.toString().trim()){pending=null;bar.hidden=true;return;}pending=capture(b,r);if(!pending){bar.hidden=true;return;}bar.hidden=false;add.hidden=false;quick.hidden=false;cardButton.hidden=false;pointButton.hidden=!prefs.twoPoint;pointButton.textContent=firstAnchor?"设为结尾":"设为开头";cancel.textContent="取消";positionSelectionBar(r);}catch(e){pending=null;bar.hidden=true;console.warn("[DW2 Marginalia] selection",e);}}
+ function retrySelection(){for(const t of selectionRetries)clearTimeout(t);selectionRetries=[40,140,350].map(ms=>setTimeout(inspectSelection,ms));}
  function queue(){clearTimeout(selectionTimer);selectionTimer=setTimeout(inspectSelection,90);}
- function resetSelection(){pending=null;firstAnchor=null;whole=false;bar.hidden=true;root.classList.remove("dw2m-picking");try{w.getSelection()?.removeAllRanges();}catch{}}
+ function resetSelection(){pending=null;firstAnchor=null;whole=false;bar.hidden=true;bar.classList.remove("dw2m-near-selection");for(const t of selectionRetries)clearTimeout(t);selectionRetries=[];root.classList.remove("dw2m-picking");try{w.getSelection()?.removeAllRanges();}catch{}}
  function show(){if(overlay.hidden){previousFocus=d.activeElement;overlay.hidden=false;launcher.setAttribute("aria-expanded","true");}notice.textContent=readError;}
  function close(){clearCard();overlay.hidden=true;launcher.setAttribute("aria-expanded","false");editing=false;main.replaceChildren();try{if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});}catch{}}
  function openList(){resetSelection();read();editing=false;displayLimit=40;show();render();}
- function openFromControl(ev){ev?.preventDefault();ev?.stopPropagation();try{if(overlay.hidden)openList();}catch(err){console.error("[DW2 Marginalia] open failed",err);show();main.replaceChildren(el("div","dw2m-empty","手札打开失败："+String(err?.message||err)),button("重试",()=>{close();openFromControl();}));tip("打开失败，请截图反馈");}}
+ function openFromControl(ev){ev?.preventDefault();ev?.stopPropagation();try{if(overlay.hidden){inspectSelection();if(pending){openCard({...pending});return;}openList();}}catch(err){console.error("[DW2 Marginalia] open failed",err);show();main.replaceChildren(el("div","dw2m-empty","手札打开失败："+String(err?.message||err)),button("重试",()=>{close();openFromControl();}));tip("打开失败，请截图反馈");}}
  let menuEntry=null,settingsEntry=null;
- function installEntries(){const menu=d.getElementById("extensionsMenu");if(menu&&!menuEntry?.isConnected){menuEntry=el("div","list-group-item flex-container flexGap5 interactable");menuEntry.id="dw2m-menu-open";menuEntry.tabIndex=0;menuEntry.setAttribute("role","button");const icon=el("i","fa-solid fa-book-open");icon.setAttribute("aria-hidden","true");menuEntry.append(icon,el("span","","Marginalia · 页间拾语"));on(menuEntry,"click",openFromControl);on(menuEntry,"keydown",ev=>{if(ev.key==="Enter"||ev.key===" ")openFromControl(ev);});menu.append(menuEntry);}const host=d.getElementById("extensions_settings2")||d.getElementById("extensions_settings");if(host&&!settingsEntry?.isConnected){settingsEntry=el("div");settingsEntry.id="dw2m-settings";const title=el("div","","DW2 · Marginalia v0.2.4");const b=el("button","menu_button","打开页间拾语");b.type="button";on(b,"click",openFromControl);settingsEntry.append(title,b);host.append(settingsEntry);}}
+ function installEntries(){const menu=d.getElementById("extensionsMenu");if(menu&&!menuEntry?.isConnected){menuEntry=el("div","list-group-item flex-container flexGap5 interactable");menuEntry.id="dw2m-menu-open";menuEntry.tabIndex=0;menuEntry.setAttribute("role","button");const icon=el("i","fa-solid fa-book-open");icon.setAttribute("aria-hidden","true");menuEntry.append(icon,el("span","","Marginalia · 页间拾语"));on(menuEntry,"click",openFromControl);on(menuEntry,"keydown",ev=>{if(ev.key==="Enter"||ev.key===" ")openFromControl(ev);});menu.append(menuEntry);}const host=d.getElementById("extensions_settings2")||d.getElementById("extensions_settings");if(host&&!settingsEntry?.isConnected){settingsEntry=el("div");settingsEntry.id="dw2m-settings";const title=el("div","","DW2 · Marginalia v0.2.5");const b=el("button","menu_button","打开页间拾语");b.type="button";on(b,"click",openFromControl);settingsEntry.append(title,b);host.append(settingsEntry);}}
  function openEditor(r,existing){clearCard();resetSelection();editing=true;show();main.replaceChildren();const title=el("div","dw2m-row");title.append(button("‹ 手札",()=>{editing=false;render();}),el("span","dw2m-meta",r.character+" · 楼层 "+r.floor));main.append(title,el("div","dw2m-quote",r.text),el("div","dw2m-meta","我的批注"));
   const note=el("textarea","dw2m-field");note.value=r.note;note.maxLength=C.MAX;note.placeholder="记下这一刻的感想…";on(note,"input",()=>r.note=note.value);main.append(note);
   const colors=el("div","dw2m-row");for(const col of C.colors){const x=button({gold:"香槟",rose:"雾粉",sage:"灰绿"}[col],()=>{r.color=col;for(const n of $$("[data-color]",colors))n.setAttribute("aria-pressed",String(n.dataset.color===col));});x.dataset.color=col;x.setAttribute("aria-pressed",String(r.color===col));colors.append(x);}
@@ -155,13 +159,13 @@ const runtime = function runtime(C){
  function tick(){installEntries();const now=identity()?.scope||"";if(lastScope!==now){lastScope=now;resetSelection();schedule();if(!overlay.hidden&&!editing&&filter==="current")render();}if(highlighter)bindChat();}
  // The launcher click is registered once by button().
  on(overlay,"click",ev=>{if(ev.target===overlay)close();});
- on(d,"selectionchange",queue);on(d,"touchend",queue,{passive:true});on(d,"mouseup",queue);
+ on(d,"selectionchange",queue);on(d,"touchend",retrySelection,{passive:true,capture:true});on(d,"mouseup",retrySelection,{capture:true});
  on(bar,"pointerdown",ev=>{if(ev.target.closest("button"))ev.preventDefault();});
- on(d,"pointerdown",ev=>{if(!root.contains(ev.target)&&!whole){pending=null;bar.hidden=true;}},{capture:true});
+ on(d,"pointerdown",ev=>{if(!root.contains(ev.target)&&!whole){const s=w.getSelection();if(!s||s.isCollapsed){pending=null;bar.hidden=true;bar.classList.remove("dw2m-near-selection");}}},{capture:true});
  on(d,"click",wholeClick,{capture:true});
  on(d,"keydown",ev=>{if(ev.key==="Escape"){if(!overlay.hidden)close();else resetSelection();}});
  on(w,"storage",ev=>{if(ev.key===C.KEY){read();schedule();if(!overlay.hidden&&!editing)render();}});
- const timer=setInterval(tick,800);read();tick();schedule();
+ const timer=setInterval(()=>{tick();if(overlay.hidden&&!whole&&w.getSelection()?.rangeCount&&!w.getSelection().isCollapsed&&!pending)inspectSelection();},800);read();tick();schedule();
 
  function choosePoint(){
   if(!pending||!prefs.twoPoint)return;
@@ -226,7 +230,7 @@ const runtime = function runtime(C){
  }
  function openCard(record){
   clearCard();resetSelection();editing=true;show();main.replaceChildren();root.classList.add("dw2m-studio-mode");
-  const s={...prefs},current=identity(),sameScope=current?.scope===record.scope,avatarRefs={char:record.charAvatar||(sameScope?current.charAvatar:""),user:record.userAvatar||(sameScope?current.userAvatar:"")};
+  const s={...prefs},current=withAvatars(identity()),sameScope=current?.scope===record.scope,avatarRefs={char:record.charAvatar||(sameScope?current.charAvatar:""),user:record.userAvatar||(sameScope?current.userAvatar:"")};
   let page=0,pages=1,gen=0,timer=0,blob=null,url=null,disposed=false,art=null,artSeq=0,drawerKind="",fontSeq=0,prefsTimer=0;
   const studioAc=new AbortController(),studioSignal=studioAc.signal;
   const listen=(node,ev,fn)=>node.addEventListener(ev,fn,{signal:studioSignal});
@@ -234,15 +238,19 @@ const runtime = function runtime(C){
   const avatarImages={},avatarJobs={},avatarErrors={};
   const avatarStatus=el("div","dw2m-meta","正在识别头像…");
   function localImageURL(v){try{const u=new URL(v,w.location.href);return (u.origin===w.location.origin&&["http:","https:","tauri:"].includes(u.protocol))||u.protocol==="blob:"||(/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(v))||((u.protocol==="asset:"||u.protocol==="https:"||u.protocol==="http:")&&["asset.localhost","asset"].includes(u.hostname))?u.href:"";}catch{return "";}}
-  function imageSource(kind){if(!sameScope)return null;if(kind==="char"){if(!avatarRefs.char&&!current?.charAvatar)return null;if(record.charAvatar&&record.charAvatar!==current?.charAvatar)return null;return latestAvatar("char");}if(record.userAvatar&&record.userAvatar!==current?.userAvatar)return null;return selectedPersona()?.querySelector("img")||latestAvatar("user");}
+  function imageSource(kind){if(!sameScope)return null;if(kind==="char"){if(api?.chat?.current?.ref()?.kind!=="character")return null;if(record.charAvatar&&record.charAvatar!==current?.charAvatar)return null;return latestAvatar("char");}if(record.userAvatar&&record.userAvatar!==current?.userAvatar)return null;return latestAvatar("user")||selectedPersona()?.querySelector("img");}
   // Draw only known local/TT image sources. A probe prevents tainted canvases from spoiling export.
   function copyAvatar(im){if(!im?.naturalWidth||!im.naturalHeight||im.naturalWidth*im.naturalHeight>24000000)throw Error("头像未就绪或尺寸过大");const cv=el("canvas"),side=Math.min(im.naturalWidth,im.naturalHeight);cv.width=cv.height=Math.min(512,side);const c=cv.getContext("2d");if(!c)throw Error("无法读取图片");c.drawImage(im,(im.naturalWidth-side)/2,(im.naturalHeight-side)/2,side,side,0,0,cv.width,cv.height);try{c.getImageData(0,0,1,1);}catch(e){cv.width=cv.height=1;throw Error("头像像素访问受限");}return cv;}
+  function decodeImage(src){return bounded(new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error("头像解码失败"));im.src=src;if(im.complete&&im.naturalWidth)resolve(im);}),5000);}
   async function getAvatar(kind){
    if(avatarImages[kind])return avatarImages[kind];if(avatarJobs[kind])return avatarJobs[kind];if(avatarErrors[kind])return null;
    const job=(async()=>{let reason="未找到头像来源";const original=imageSource(kind),name=safeAvatarName(avatarRefs[kind]);const candidates=[];
     if(original){const src=localImageURL(original.currentSrc||original.src||"");if(src){try{if(original.complete&&original.naturalWidth){const cv=copyAvatar(original);if(disposed){cv.width=cv.height=1;return null;}return avatarImages[kind]=cv;}}catch(e){reason=e.message;}candidates.push(src);}}
-    if(name){candidates.push(nativeThumbnail(kind,name),kind==="char"?"/characters/"+encodeURIComponent(name):"/User Avatars/"+encodeURIComponent(name));}
-    for(const src of new Set(candidates.map(localImageURL).filter(Boolean))){if(disposed)return null;try{const im=new Image();im.src=src;await bounded(im.decode(),5000);if(disposed)return null;const cv=copyAvatar(im);return avatarImages[kind]=cv;}catch(e){reason=e?.message||"加载失败";}}
+    if(name){candidates.push(nativeThumbnail(kind,name),"/thumbnail?type="+(kind==="char"?"avatar":"persona")+"&file="+encodeURIComponent(name),kind==="char"?"/characters/"+encodeURIComponent(name):"/User Avatars/"+encodeURIComponent(name));}
+    for(const src of new Set(candidates.map(localImageURL).filter(Boolean))){if(disposed)return null;
+     let tmp="";try{const u=new URL(src,w.location.href);if(u.origin===w.location.origin&&["http:","https:","tauri:"].includes(u.protocol)){const response=await bounded(w.fetch(src,{credentials:"same-origin",mode:"same-origin",redirect:"error",signal:studioSignal}),5000);if(!response.ok)throw Error("头像 HTTP "+response.status);const bytes=await bounded(response.blob(),5000);if(bytes.size>12*1024*1024||!bytes.size)throw Error("头像文件大小异常");tmp=URL.createObjectURL(bytes);const im=await decodeImage(tmp);if(disposed)return null;return avatarImages[kind]=copyAvatar(im);}}catch(e){reason=e?.message||"读取头像文件失败";}finally{if(tmp)URL.revokeObjectURL(tmp);}
+     try{const im=await decodeImage(src);if(disposed)return null;return avatarImages[kind]=copyAvatar(im);}catch(e){reason=e?.message||"加载失败";}
+    }
     avatarErrors[kind]=reason;return null;
    })();avatarJobs[kind]=job;try{return await job;}finally{delete avatarJobs[kind];}
   }
@@ -350,7 +358,7 @@ const runtime = function runtime(C){
   refreshNow();
  }
 
- function dispose(){clearCard();ac.abort();for(const link of webFontLinks.values())link.remove();webFontReady.clear();for(const f of fontLibrary.values())d.fonts.delete(f.face);fontLibrary.clear();fontDB?.close();clearInterval(timer);clearTimeout(toastTimer);clearTimeout(selectionTimer);observer?.disconnect();if(frame)w.cancelAnimationFrame(frame);clearMarks();menuEntry?.remove();settingsEntry?.remove();root.remove();if(w[slot]===dispose)delete w[slot];}
+ function dispose(){clearCard();for(const t of selectionRetries)clearTimeout(t);ac.abort();for(const link of webFontLinks.values())link.remove();webFontReady.clear();for(const f of fontLibrary.values())d.fonts.delete(f.face);fontLibrary.clear();fontDB?.close();clearInterval(timer);clearTimeout(toastTimer);clearTimeout(selectionTimer);observer?.disconnect();if(frame)w.cancelAnimationFrame(frame);clearMarks();menuEntry?.remove();settingsEntry?.remove();root.remove();if(w[slot]===dispose)delete w[slot];}
  w[slot]=dispose;return dispose;
 };
 let dispose = null;
