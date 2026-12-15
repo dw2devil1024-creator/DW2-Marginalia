@@ -192,7 +192,7 @@ const runtime = function runtime(C){
  function openList(){resetSelection();read();editing=false;displayLimit=40;show();render();}
  function openFromControl(ev){ev?.preventDefault();ev?.stopPropagation();try{if(overlay.hidden){inspectSelection();if(pending){openCard({...pending});return;}openList();}}catch(err){console.error("[DW2 Marginalia] open failed",err);show();main.replaceChildren(el("div","dw2m-empty","手札打开失败："+String(err?.message||err)),button("重试",()=>{close();openFromControl();}));tip("打开失败，请截图反馈");}}
  let menuEntry=null,settingsEntry=null;
- function installEntries(){const menu=d.getElementById("extensionsMenu");if(menu&&!menuEntry?.isConnected){menuEntry=el("div","list-group-item flex-container flexGap5 interactable");menuEntry.id="dw2m-menu-open";menuEntry.tabIndex=0;menuEntry.setAttribute("role","button");const icon=el("i","fa-solid fa-book-open");icon.setAttribute("aria-hidden","true");menuEntry.append(icon,el("span","","Marginalia · 页间拾语"));on(menuEntry,"click",openFromControl);on(menuEntry,"keydown",ev=>{if(ev.key==="Enter"||ev.key===" ")openFromControl(ev);});menu.append(menuEntry);}const host=d.getElementById("extensions_settings2")||d.getElementById("extensions_settings");if(host&&!settingsEntry?.isConnected){settingsEntry=el("div");settingsEntry.id="dw2m-settings";const title=el("div","","DW2 · Marginalia v0.2.9");const b=el("button","menu_button","打开页间拾语");b.type="button";on(b,"click",openFromControl);settingsEntry.append(title,b);host.append(settingsEntry);}}
+ function installEntries(){const menu=d.getElementById("extensionsMenu");if(menu&&!menuEntry?.isConnected){menuEntry=el("div","list-group-item flex-container flexGap5 interactable");menuEntry.id="dw2m-menu-open";menuEntry.tabIndex=0;menuEntry.setAttribute("role","button");const icon=el("i","fa-solid fa-book-open");icon.setAttribute("aria-hidden","true");menuEntry.append(icon,el("span","","Marginalia · 页间拾语"));on(menuEntry,"click",openFromControl);on(menuEntry,"keydown",ev=>{if(ev.key==="Enter"||ev.key===" ")openFromControl(ev);});menu.append(menuEntry);}const host=d.getElementById("extensions_settings2")||d.getElementById("extensions_settings");if(host&&!settingsEntry?.isConnected){settingsEntry=el("div");settingsEntry.id="dw2m-settings";const title=el("div","","DW2 · Marginalia v0.3.0");const b=el("button","menu_button","打开页间拾语");b.type="button";on(b,"click",openFromControl);settingsEntry.append(title,b);host.append(settingsEntry);}}
  function openEditor(r,existing){clearCard();resetSelection();editing=true;show();main.replaceChildren();const title=el("div","dw2m-row");title.append(button("‹ 手札",()=>{editing=false;render();}),el("span","dw2m-meta",r.character+" · 楼层 "+r.floor));main.append(title,el("div","dw2m-quote",r.text),el("div","dw2m-meta","我的批注"));
   const note=el("textarea","dw2m-field");note.value=r.note;note.maxLength=C.MAX;note.placeholder="记下这一刻的感想…";on(note,"input",()=>r.note=note.value);main.append(note);
   const colors=el("div","dw2m-row");for(const col of C.colors){const x=button({gold:"香槟",rose:"雾粉",sage:"灰绿"}[col],()=>{r.color=col;for(const n of $$("[data-color]",colors))n.setAttribute("aria-pressed",String(n.dataset.color===col));});x.dataset.color=col;x.setAttribute("aria-pressed",String(r.color===col));colors.append(x);}
@@ -297,7 +297,7 @@ const runtime = function runtime(C){
  function openCard(record){
   clearCard();resetSelection();editing=true;show();main.replaceChildren();root.classList.add("dw2m-studio-mode");
   const s={...prefs},current=withAvatars(identity()),sameScope=current?.scope===record.scope,avatarRefs={char:record.charAvatar||(sameScope?current.charAvatar:""),user:record.userAvatar||(sameScope?current.userAvatar:"")};
-  let page=0,pages=1,gen=0,timer=0,blob=null,url=null,disposed=false,art=null,artSeq=0,drawerKind="",fontSeq=0,prefsTimer=0;
+  let page=0,pages=1,gen=0,timer=0,blob=null,url=null,disposed=false,art=null,artSeq=0,drawerKind="",fontSeq=0,prefsTimer=0,liveView=null,exportTask=null;
   const studioAc=new AbortController(),studioSignal=studioAc.signal;
   const listen=(node,ev,fn)=>node.addEventListener(ev,fn,{signal:studioSignal});
   const sb=(label,fn,cls="")=>{const b=el("button","dw2m-btn "+cls,label);b.type="button";listen(b,"click",fn);return b;};
@@ -325,8 +325,14 @@ const runtime = function runtime(C){
   const info=el("div","dw2m-meta","正在准备预览…");preview.append(img,info);studio.append(preview);
   const pager=el("div","dw2m-card-pager"),count=el("span","dw2m-meta","");
   const prev=sb("‹ 上一页",()=>{if(page>0){page--;refreshNow();}}),next=sb("下一页 ›",()=>{if(page+1<pages){page++;refreshNow();}});pager.append(prev,count,next);pager.hidden=true;studio.append(pager);
-  const download=sb("保存图片",()=>{if(!blob||!url){tip("请等待预览完成");return;}try{const a=el("a");a.href=url;a.download="DW2-Marginalia-"+(page+1)+".png";root.append(a);a.click();a.remove();tip("已请求保存；无反应时可长按预览图");}catch{tip("下载不可用，请尝试长按预览图");}});
-  const share=sb("系统分享",()=>{if(!blob){tip("图片尚未生成，可切换模板或字号重试");return;}try{const f=new File([blob],"DW2-Marginalia-"+(page+1)+".png",{type:"image/png"});if(!w.navigator.canShare?.({files:[f]})){tip("当前客户端不支持图片分享，请尝试下载或长按");return;}w.navigator.share({files:[f]}).catch(err=>{if(err.name!=="AbortError")tip("分享未完成");});}catch{tip("当前客户端不支持图片分享");}});
+  function releaseLive(){const view=liveView;liveView=null;if(view)view.dispose();preview.classList.remove("dw2m-live-active");}
+  function downloadCurrent(){if(!blob||!url)return;try{const a=el("a");a.href=url;a.download="DW2-Marginalia-"+(page+1)+".png";root.append(a);a.click();a.remove();tip("已请求保存；也可长按图片保存");}catch{tip("下载不可用，请长按预览图片保存");}}
+  function shareCurrent(){if(!blob)return;try{const f=new File([blob],"DW2-Marginalia-"+(page+1)+".png",{type:"image/png"});if(!w.navigator.canShare?.({files:[f]})){tip("当前客户端不支持图片分享，请长按保存");return;}w.navigator.share({files:[f]}).catch(err=>{if(err.name!=="AbortError")tip("分享未完成");});}catch{tip("当前客户端不支持图片分享");}}
+  async function ensurePNG(){if(blob&&url)return true;const view=liveView;if(!view||view.token!==gen){tip("预览尚未就绪");return false;}if(exportTask)return false;
+   const task=(async()=>{download.disabled=share.disabled=true;info.textContent="正在生成 PNG（预览保持显示）…";try{const result=await view.makePNG();if(disposed||view!==liveView||view.token!==gen||!result)return false;blob=result.blob;const old=url;url=URL.createObjectURL(blob);img.src=url;img.hidden=false;view.holder.hidden=true;if(old)URL.revokeObjectURL(old);info.textContent=result.width+" × "+result.height+" px · "+(page+1)+"/"+pages+" 页";return true;}catch(e){if(!disposed&&view===liveView&&view.token===gen){info.textContent="导出失败："+String(e?.message||e)+"；预览仍可使用";tip("图片导出未完成，可重试或降低倍率");}return false;}finally{if(!disposed&&view===liveView&&view.token===gen){download.disabled=share.disabled=false;}}})();
+   exportTask=task;try{return await task;}finally{if(exportTask===task)exportTask=null;}}
+  const download=sb("保存图片",async()=>{if(blob&&url){downloadCurrent();return;}if(await ensurePNG())downloadCurrent();});
+  const share=sb("系统分享",async()=>{if(blob&&url){shareCurrent();return;}if(await ensurePNG())tip("图片已生成，再点一次系统分享即可；也可长按保存");});
   download.disabled=true;share.disabled=true;
   const actions=el("div","dw2m-studio-actions");
   const alreadySaved=()=>rows.some(x=>x.id===record.id||C.anchor(x)===C.anchor(record));
@@ -361,23 +367,30 @@ const runtime = function runtime(C){
    else if(kind==="text"){title("编辑正文");drawerBody.append(area("摘录正文","quote"),area("私人批注","note"),toggle("显示批注",s.note,v=>changeStyle("note",v)),el("div","dw2m-meta","图片正文修改不影响原聊天；收藏保留原文。"));}
    else if(kind==="size"){title("字号与排版");drawerBody.append(slider("正文字号",s.size,13,30,1,v=>changeStyle("size",v)),slider("行距",s.leading,1.35,2.3,.05,v=>changeStyle("leading",v)),slider("字距",s.tracking,0,3,.25,v=>changeStyle("tracking",v)),slider("卡片宽度",s.width,320,720,10,v=>changeStyle("width",v)),choose("导出倍率",[[2,"2×"],[3,"3×"],[4,"4×"],[5,"5×"]],s.scale,v=>changeStyle("scale",Number(v))));}
   }
-  function clearImage(){blob=null;download.disabled=true;share.disabled=true;img.hidden=true;img.removeAttribute("src");if(url){URL.revokeObjectURL(url);url=null;}}
+  function clearImage(){releaseLive();blob=null;download.disabled=true;share.disabled=true;img.hidden=true;img.removeAttribute("src");if(url){URL.revokeObjectURL(url);url=null;}}
   function queueCard(){if(disposed)return;clearTimeout(timer);gen++;page=0;blob=null;download.disabled=true;share.disabled=true;info.textContent="正在更新预览…";timer=setTimeout(refreshNow,120);}
 
-  async function renderCompat(conf,col,kinds,token,fallbackNotice=""){
+  async function renderCompat(conf,col,kinds,token){
    const imported=templates.get(conf.theme),original=legacyKeys[conf.theme];if(!imported&&!original)throw Error("模板不存在，请重新选择");
-   const renderer=await loadRenderer();if(disposed||token!==gen)return;info.textContent="正在准备模板…";
-   const frame=el("iframe");frame.setAttribute("sandbox","allow-same-origin");frame.setAttribute("aria-hidden","true");frame.dataset.ttMobileSurface="none";frame.style.cssText="position:fixed!important;left:-20000px!important;top:0!important;width:"+conf.width+"px!important;height:1200px!important;border:0!important;pointer-events:none!important;background:transparent!important;";
+   if(disposed||token!==gen)return;
+   releaseLive();
+   const holder=el("div","dw2m-live-card"),frame=el("iframe");frame.title="书摘模板实时预览";frame.dataset.ttMobileSurface="none";holder.dataset.ttMobileSurface="none";
+   frame.style.cssText="position:absolute!important;left:0!important;top:0!important;width:"+conf.width+"px!important;height:1200px!important;border:0!important;pointer-events:none!important;background:transparent!important;transform-origin:0 0!important;";
+   holder.style.width=Math.min(conf.width,Math.max(1,preview.clientWidth||w.innerWidth-24))+"px";holder.style.height="100px";holder.append(frame);preview.insertBefore(holder,img);preview.classList.add("dw2m-live-active");
+   // No executable template HTML is inserted. A static same-origin document with restrictive CSP
+   // isolates all template CSS, while permitting html2canvas's nested clone frame.
    const policy="default-src 'none'; script-src 'none'; connect-src 'none'; img-src data: blob:; style-src 'unsafe-inline' https://fonts.googleapis.com https://fontsapi.zeoseven.com; font-src data: blob: https://fonts.gstatic.com https://fontsapi.zeoseven.com https://fonts.zeoseven.com https://cdn.zeoseven.com; frame-src 'self' about:; base-uri 'none'; form-action 'none'";
-   frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+policy+'"><style>html,body{margin:0;padding:0;background:transparent}*{box-sizing:border-box} .be-card{overflow-wrap:anywhere} .be-card img{max-width:100%} .dw2m-vcols{display:flex;flex-direction:row-reverse;justify-content:flex-start;align-items:flex-start;gap:.45em}.dw2m-vcol{display:flex;flex-direction:column;align-items:center;flex:none}.dw2m-vcol>span{display:block;text-align:center;line-height:1.3em;width:1.15em}.be-card .be-quote{min-width:0}.be-lay{position:relative;display:flex;flex-direction:column}.be-lay-float{position:absolute;white-space:pre-wrap;pointer-events:none}</style></head><body></body></html>';
+   const staticDocument='<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+policy+'"><style>html,body{margin:0;padding:0;background:transparent}*{box-sizing:border-box} .be-card{overflow-wrap:anywhere} .be-card img{max-width:100%} .dw2m-vcols{display:flex;flex-direction:row-reverse;justify-content:flex-start;align-items:flex-start;gap:.45em}.dw2m-vcol{display:flex;flex-direction:column;align-items:center;flex:none}.dw2m-vcol>span{display:block;text-align:center;line-height:1.3em;width:1.15em}.be-card .be-quote{min-width:0}.be-lay{position:relative;display:flex;flex-direction:column}.be-lay-float{position:absolute;white-space:pre-wrap;pointer-events:none}</style></head><body></body></html>';
+   let retained=false,resizeObserver=null;
    try{
-    await bounded(new Promise((resolve,reject)=>{frame.onload=()=>{if(frame.contentDocument?.body)resolve();};frame.onerror=()=>reject(Error("模板隔离页面加载失败"));root.append(frame);}),5000,"模板隔离页面");
-    if(disposed||token!==gen)return;const fd=frame.contentDocument;if(!fd?.body)throw Error("模板隔离页面不可用");
+    const fd=frame.contentDocument;if(!fd)throw Error("模板预览文档不可用");fd.open();fd.write(staticDocument);fd.close();
+    if(!fd.body)throw Error("模板预览文档初始化失败");
     const addStyle=css=>{const st=fd.createElement("style");st.textContent=css;fd.head.append(st);};
     addStyle(legacyStyles);
-    let selectedFamily=fontStack(conf.font);
-    if(fontLibrary.has(conf.font)){const records=await dbFonts("getAll"),rec=records.find(x=>x.id===conf.font);if(rec){const base=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(new Blob([rec.bytes],{type:"application/octet-stream"}));});addStyle('@font-face{font-family:"dw2m_'+conf.font+'";src:url("'+base+'");font-weight:400}');}}
-    else if(Object.hasOwn(CE.webFonts,conf.font)){const link=fd.createElement("link");link.rel="stylesheet";link.href=CE.webFonts[conf.font][1];link.referrerPolicy="no-referrer";const sheet=await softWait(new Promise((res,rej)=>{link.onload=res;link.onerror=rej;fd.head.append(link);}),2200);const family=CE.webFonts[conf.font][0];const ready=sheet&&await softWait(fd.fonts.load('400 '+conf.size+'px "'+family+'"',data.quote+data.note+data.author+data.user+data.book+data.chapter).then(f=>{if(!f.length||f.some(x=>x.status!=="loaded"))throw Error("字体不可用");}),2200);if(!ready){link.remove();selectedFamily=CE.fonts.serif;fallbackNotice+=" · 模板字体暂用备用字体";}}
+    addStyle("html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow:hidden}body{margin:0}*{box-sizing:border-box}");
+    let selectedFamily=fontPreviewStack(conf.font),fontWork=Promise.resolve();
+    if(fontLibrary.has(conf.font)){fontWork=(async()=>{const records=await dbFonts("getAll"),rec=records.find(x=>x.id===conf.font);if(!rec)return;const base=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(new Blob([rec.bytes],{type:"application/octet-stream"}));});if(disposed||token!==gen)return;addStyle('@font-face{font-family:"dw2m_'+conf.font+'";src:url("'+base+'");font-weight:400}');await fd.fonts?.load('400 '+conf.size+'px "dw2m_'+conf.font+'"',data.quote);})().catch(()=>{});}
+    else if(Object.hasOwn(CE.webFonts,conf.font)&&(fontConsent()||consentSession)){const link=fd.createElement("link");link.rel="stylesheet";link.href=CE.webFonts[conf.font][1];link.referrerPolicy="no-referrer";fontWork=new Promise(res=>{link.onload=()=>{Promise.resolve(fd.fonts?.load('400 '+conf.size+'px "'+CE.webFonts[conf.font][0]+'"',data.quote+data.note+data.author+data.user+data.book+data.chapter)).then(res,res);};link.onerror=res;fd.head.append(link);});}
     if(imported?.kind==="css")addStyle(TC.safeCss(imported.css));
     const create=(tag,cls,text)=>{const x=fd.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=String(text);return x;};
     const append=(p,cls,text)=>{const x=create("div",cls,text);p.append(x);return x;};
@@ -417,29 +430,56 @@ const runtime = function runtime(C){
     const maxH=Math.floor(Math.min(1500,4096/conf.scale,11000000/(conf.width*conf.scale*conf.scale)));
     const glyphs=CE.glyphs(data.quote),chunks=[];if(!glyphs.length)throw Error("请输入书摘正文");
     const note=conf.note?data.note:"";
-    function fits(card){const rect=card.getBoundingClientRect();return Math.ceil(Math.max(rect.height,card.scrollHeight))<=maxH&&card.scrollWidth<=Math.ceil(rect.width)+2;}
-    async function ready(card){await softWait(Promise.all(Array.from(card.querySelectorAll("img"),im=>im.decode?.().catch(()=>{})||Promise.resolve())),1800);await softWait(fd.fonts.ready,1200);return card;}
-    await ready(build(glyphs.slice(0,Math.min(250,glyphs.length)).join(""),note));
-    for(let i=0;i<glyphs.length;){if(disposed||token!==gen)return;let lo=1,hi=Math.min(glyphs.length-i,3000),best=0;while(lo<=hi){const m=(lo+hi)>>1;const card=build(glyphs.slice(i,i+m).join(""),note);if(fits(card)){best=m;lo=m+1;}else hi=m-1;}if(!best)throw Error("模板内容超出尺寸上限，请缩小字号、降低倍率或减少批注");chunks.push(glyphs.slice(i,i+best).join(""));i+=best;if(chunks.length>200)throw Error("模板页数过多");}
-    pages=chunks.length;page=Math.max(0,Math.min(page,pages-1));const card=await ready(build(chunks[page],note));if(!fits(card))throw Error("模板内容超出图片范围，请调整字号或宽度");
-    const rect=card.getBoundingClientRect(),cw=Math.ceil(rect.width),ch=Math.ceil(Math.max(rect.height,card.scrollHeight));if(cw*ch*conf.scale*conf.scale>11000000||cw*conf.scale>4096||ch*conf.scale>4096)throw Error("模板图片尺寸过大");
-    info.textContent="正在绘制模板图片…";frame.style.height=(ch+4)+"px";const canvas=await bounded(renderer(card,{scale:conf.scale,width:cw,height:ch,windowWidth:cw,windowHeight:ch,backgroundColor:col.bg,logging:false,useCORS:false,allowTaint:false,imageTimeout:3000,removeContainer:true}),18000,"模板图片绘制");
-    if(disposed||token!==gen){canvas.width=canvas.height=1;return;}
-    const b=await new Promise(res=>canvas.toBlob(res,"image/png"));const pw=canvas.width,ph=canvas.height;canvas.width=canvas.height=1;
-    if(disposed||token!==gen)return;if(!b||!b.size)throw Error("模板 PNG 生成失败");blob=b;const oldURL=url;url=URL.createObjectURL(b);img.src=url;if(oldURL)URL.revokeObjectURL(oldURL);img.hidden=false;pager.hidden=pages<=1;count.textContent=(page+1)+" / "+pages;prev.disabled=page===0;next.disabled=page+1>=pages;info.textContent=pw+" × "+ph+" px · "+(page+1)+"/"+pages+" 页"+fallbackNotice;download.disabled=false;share.disabled=false;
-   }finally{frame.remove();}
+    function dimensions(card){const r=card.getBoundingClientRect();return {cw:Math.max(1,Math.ceil(r.width)),ch:Math.max(1,Math.ceil(Math.max(r.height,card.scrollHeight)))};}
+    function fits(card){const {cw,ch}=dimensions(card);return ch<=maxH&&cw*conf.scale<=4096;}
+    // Fast path: ordinary excerpts build exactly once; only long passages need a page search.
+    let card=build(data.quote,note);
+    if(fits(card))chunks.push(data.quote);
+    else {let offset=0;while(offset<glyphs.length&&chunks.length<200){let lo=1,hi=Math.min(glyphs.length-offset,3000),best=0;while(lo<=hi){const mid=(lo+hi)>>1;if(fits(build(glyphs.slice(offset,offset+mid).join(""),note))){best=mid;lo=mid+1;}else hi=mid-1;}if(!best)break;chunks.push(glyphs.slice(offset,offset+best).join(""));offset+=best;}if(offset<glyphs.length){chunks.length=0;chunks.push(data.quote);}}
+    pages=chunks.length;page=Math.max(0,Math.min(page,pages-1));if(chunks.length!==1||chunks[0]!==data.quote||card!==fd.body.firstElementChild)card=build(chunks[page],note);
+    function resize(){if(disposed||token!==gen||!holder.isConnected)return;const {cw,ch}=dimensions(card),available=Math.max(1,preview.clientWidth||w.innerWidth-24),ratio=Math.min(1,available/cw);holder.style.width=Math.ceil(cw*ratio)+"px";holder.style.height=Math.ceil(ch*ratio)+"px";frame.style.setProperty("width",cw+"px","important");frame.style.setProperty("height",(ch+2)+"px","important");frame.style.setProperty("transform","scale("+ratio+")","important");}
+    img.hidden=true;pager.hidden=pages<=1;count.textContent=(page+1)+" / "+pages;prev.disabled=page===0;next.disabled=page+1>=pages;
+    if(url){URL.revokeObjectURL(url);url=null;}blob=null;
+    info.textContent="实时预览 · "+(page+1)+"/"+pages+" 页";download.disabled=share.disabled=false;
+    const view={holder,token,dispose(){resizeObserver?.disconnect();holder.remove();},async makePNG(){
+      // Only the explicit save/share action loads the rasterizer. Keep the live preview on errors.
+      const renderer=await loadRenderer();if(disposed||token!==gen)return null;
+      await softWait(fontWork,1800);await softWait(fd.fonts?.ready,1000);
+      await softWait(Promise.all(Array.from(card.querySelectorAll("img"),im=>im.decode?.().catch(()=>{})||Promise.resolve())),1500);
+      if(disposed||token!==gen)return null;
+      const {cw,ch}=dimensions(card);if(cw*ch*conf.scale*conf.scale>11000000||cw*conf.scale>4096||ch*conf.scale>4096)throw Error("图片尺寸过大，请降低倍率或缩短摘录");
+      frame.style.setProperty("height",(ch+4)+"px","important");
+      // html2canvas must see unscaled iframe coordinates, not the phone's fitted preview scale.
+      const canvas=await bounded(renderer(card,{scale:conf.scale,width:cw,height:ch,windowWidth:cw,windowHeight:ch,backgroundColor:col.bg,logging:false,useCORS:false,allowTaint:false,imageTimeout:3000,removeContainer:true}),16000,"PNG 绘制");
+      const pw=canvas.width,ph=canvas.height;try{if(disposed||token!==gen)return null;const b=await bounded(new Promise(res=>canvas.toBlob(res,"image/png")),5000,"PNG 编码");if(!b||!b.size)throw Error("PNG 编码失败");return {blob:b,width:pw,height:ph};}finally{canvas.width=canvas.height=1;resize();}
+    }};
+    liveView=view;retained=true;resize();
+    if(typeof w.ResizeObserver==="function"){resizeObserver=new w.ResizeObserver(resize);resizeObserver.observe(card);resizeObserver.observe(preview);}
+    fontWork.then(resize,resize);for(const im of card.querySelectorAll("img")){im.addEventListener("load",resize,{once:true});}
+   }finally{if(!retained){resizeObserver?.disconnect();holder.remove();preview.classList.remove("dw2m-live-active");}}
   }
 
   async function refreshNow(){
    if(disposed)return;clearTimeout(timer);const token=++gen;blob=null;download.disabled=true;share.disabled=true;info.textContent="正在生成本地图像…";
    const canvas=el("canvas");
    try{
-    const conf=CE.normalize(s),wantedFont=conf.font,col=CE.colors(conf),width=conf.width,scale=conf.scale,ctx=canvas.getContext("2d");let fallbackNotice="";
+    const conf=CE.normalize(s),wantedFont=conf.font,width=conf.width,scale=conf.scale,ctx=canvas.getContext("2d");let fallbackNotice="";
+    const isCompat=Object.hasOwn(legacyKeys,conf.theme)||/^tpl_/.test(conf.theme);
+    if(isCompat){
+      if(/^tpl_/.test(conf.theme)&&!templates.has(conf.theme))await softWait(templatesReady,1500);
+      if(disposed||token!==gen)return;
+      const kinds=conf.avatarMode==="none"?[]:conf.theme==="banner"||conf.avatarMode==="both"?["char","user"]:[conf.avatarMode],before=kinds.filter(k=>avatarImages[k]).length;
+      // Do not await avatars or network fonts before displaying the HTML card.
+      const avatarWork=Promise.all(kinds.map(getAvatar));avatarWork.then(()=>{if(!disposed&&token===gen&&!exportTask&&kinds.filter(k=>avatarImages[k]).length>before)queueCard();},()=>{});
+      avatarStatus.textContent=kinds.length?kinds.map(k=>(k==="char"?"角色":"人设")+(avatarImages[k]?"头像已读取":"头像读取中或不可用")).join(" · "):"头像已隐藏";
+      try{await renderCompat(conf,CE.colors(conf),kinds,token);return;}catch(e){if(disposed||token!==gen)return;throw Error("模板预览："+String(e?.message||e));}
+    }
+    releaseLive();const col=CE.colors(conf);
     await softWait(templatesReady,1500);await softWait(fontsReady,1500);if(disposed||token!==gen)return;
     if(Object.hasOwn(CE.webFonts,conf.font)&&!fontLibrary.has(conf.font)){const task=prepareFont(conf.font,data.quote+(conf.note?data.note:"")+data.author+data.user+data.book+data.chapter+"春山如梦 Aa");const ready=await softWait(task,2200);if(disposed||token!==gen)return;if(!ready){conf.font="serif";fallbackNotice=" · 字体加载较慢，暂用备用字体";task.then(()=>{if(!disposed&&token===gen&&s.font===wantedFont)queueCard();},()=>{});}}
     const kinds=conf.avatarMode==="none"?[]:conf.theme==="banner"||conf.avatarMode==="both"?["char","user"]:[conf.avatarMode];
     await softWait(Promise.all(kinds.map(getAvatar)),3000);if(disposed||token!==gen){canvas.width=1;canvas.height=1;return;}avatarStatus.textContent=kinds.length?kinds.map(k=>(k==="char"?"角色":"人设")+(avatarImages[k]?"头像已读取":"头像不可用："+(avatarErrors[k]||"未找到来源"))).join(" · "):"头像已隐藏";
-    if(legacyKeys[conf.theme]||/^tpl_/.test(conf.theme)){try{await renderCompat(conf,col,kinds,token,fallbackNotice);return;}catch(e){if(disposed||token!==gen)return;if(/^tpl_/.test(conf.theme))throw Error("导入模板渲染："+String(e?.message||e));fallbackNotice+=" · 原版渲染未完成，暂用兼容排版";console.warn("[DW2 Marginalia] compatibility render",e);}}
+
     if(!ctx)throw Error("当前 WebView 不支持 Canvas");
     if(!data.quote.trim())throw Error("请输入书摘正文");
     const layout=CE.themes[conf.theme],vertical=conf.theme==="vertical";const margin=Math.round(width*(conf.theme==="banner"?.065:conf.theme==="brocade"?.12:.085)),inner=width-margin*2;

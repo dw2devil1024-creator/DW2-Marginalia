@@ -156,3 +156,9 @@ body.dw2m-highlight-a ::highlight(dw2m-sage-a),body.dw2m-highlight-b ::highlight
 /* v0.2.9 · keep eight actions visually identical even while export is pending */
 #dw2m-root .dw2m-studio-actions>.dw2m-btn,#dw2m-root .dw2m-studio-actions>.dw2m-btn:disabled{opacity:1!important;background:#302b2ce8!important;color:var(--dw2m-fg)!important;border-color:#ffffff28!important;box-shadow:none!important;filter:none!important;-webkit-text-fill-color:currentColor!important}
 #dw2m-root .dw2m-studio-actions>.dw2m-btn:disabled{cursor:default}
+
+/* v0.3.0: live, isolated HTML preview; PNG only on request */
+#dw2m-root .dw2m-live-card{position:relative!important;flex:0 0 auto!important;overflow:hidden!important;max-width:100%!important;border-radius:12px;box-shadow:0 6px 30px #0004;pointer-events:none!important;margin:0 auto!important}
+#dw2m-root .dw2m-live-card[hidden]{display:none!important}
+#dw2m-root .dw2m-live-card>iframe{max-width:none!important;max-height:none!important;display:block!important;margin:0!important;padding:0!important}
+#dw2m-root.dw2m-studio-mode .dw2m-image-preview.dw2m-live-active{justify-content:flex-start;gap:6px}
