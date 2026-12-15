@@ -1,0 +1,16 @@
+{
+  "display_name": "DW2 · Marginalia｜页间拾语",
+  "loading_order": 90,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "DW2",
+  "version": "0.1.0",
+  "homePage": "https://github.com/dw2devil1024-creator/DW2-Marginalia",
+  "hooks": {
+    "activate": "activate",
+    "disable": "disable",
+    "clean": "clean"
+  }
+}
