@@ -87,3 +87,6 @@ Restore avatar covers by default (one-time migration from v0.4.1's icon default;
 
 ## v0.4.3
 Keep the existing role cover choice and original icon default, without forcing an avatar migration. Preserve the v0.4.2 Georgia statistics numerals and paired header navigation controls. No changes to saved excerpts or rendering. iOS visual verification pending.
+
+## v0.4.4 — Éditorial II
+Settings live preview shares the original Canvas paint routine and the authorized/imported HTML card builder with the studio. Synthetic text and placeholder avatars; no PNG encoding or excerpt writes in settings. Template-specific imported styles may override global palette. Two-layer selection toolbar with expandable secondary actions; six home actions above role filter, narrow-screen fallback. Existing cover preference, header, stats, data and export paths retained. iOS integration remains unverified.
