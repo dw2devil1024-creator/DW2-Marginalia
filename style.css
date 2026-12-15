@@ -128,3 +128,21 @@
 /* v0.2.5: position tools near selection */
 #dw2m-root .dw2m-toolbar.dw2m-near-selection:not([hidden]){position:fixed!important;top:var(--dw2m-selection-top)!important;bottom:auto!important;left:50%!important;transform:translateX(-50%)!important;pointer-events:auto!important;z-index:14500!important}
 #dw2m-root .dw2m-toolbar .dw2m-btn{touch-action:manipulation!important;pointer-events:auto!important}
+
+/* v0.2.6 compact studio and settings */
+#dw2m-root .dw2m-studio-actions{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,440px);gap:5px;padding:3px 0 5px}
+#dw2m-root .dw2m-studio-actions>.dw2m-btn{width:100%!important;min-width:0!important;min-height:32px!important;padding:5px 2px!important;font-size:11px!important;line-height:1.2!important;white-space:nowrap!important;margin:0!important}
+#dw2m-root .dw2m-studio-drawer{max-height:min(46%,400px)}
+#dw2m-root .dw2m-drawer-body{padding:3px 10px 5px;gap:3px}
+#dw2m-root .dw2m-quick-row{gap:5px;padding:2px 1px 5px}
+#dw2m-root .dw2m-quick-row>.dw2m-btn{min-height:32px!important;padding:6px 10px!important;min-width:46px;font-size:11px!important}
+#dw2m-root .dw2m-quick-row>.dw2m-quick-color{width:35px;min-width:35px;height:32px;padding:0!important;font-size:15px!important}
+#dw2m-root .dw2m-quick-group{flex:0 0 auto;align-self:center;color:#bba99b;font-size:10px;white-space:nowrap;padding:0 3px}
+#dw2m-root .dw2m-advanced-colors{font-size:11px;color:var(--dw2m-accent);padding:3px 0 1px}
+#dw2m-root .dw2m-advanced-colors summary{cursor:pointer}
+#dw2m-root .dw2m-drawer-done{min-height:32px!important}
+#dw2m-root .dw2m-font-groups .dw2m-font-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:5px 0}
+#dw2m-root .dw2m-font-groups .dw2m-font-sample{font-size:14px!important}
+#dw2m-root .dw2m-font-groups .dw2m-font{min-height:48px;padding:4px!important}
+#dw2m-root .dw2m-toolbar{white-space:normal;gap:4px}
+#dw2m-root .dw2m-toolbar>.dw2m-btn{font-size:11px!important;padding:5px 8px!important;min-height:32px}
