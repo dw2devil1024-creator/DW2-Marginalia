@@ -34,3 +34,6 @@ Raised the isolated root stacking layer, explicit hit targets and hidden state; 
 - Local PNG studio: original London, Shijian, Yuehen layouts; editable quote, note, source, colors, system fonts, font size, line/letter spacing, width, watermark, 2–5× scale. Actual bitmap preview, automatic pagination with per-image dimension and pixel limits. Download and supported native file share; long-press depends on WebView. No external libraries or network requests.
 - Same-message two-point selection; separate defaults/settings and random review. Existing note storage unchanged. Settings are local and separate from note JSON export. Card editing does not overwrite notes. Cross-message merges, custom template import, image assets, managed-mode persistent marks and complete iOS save verification are deferred.
 - Pure logic checks: 保留段落换行与空行；中文换行不丢字；超长文字分页；设置范围及非法值保护；开关持久化格式. Device testing remains required.
+
+## v0.2.1
+20 independent palette presets + layout default, 8 system font stacks with live samples, local font import (TTF/OTF/WOFF/WOFF2, up to 8 files, 24 MB each) via FontFace and IndexedDB. No remote font fetching. System font availability varies; Chinese glyphs may fall back. Imported fonts/settings are not included in quote backups; keep source font files. Existing layouts and note storage unchanged. iOS font import and PNG save require real-device testing.
