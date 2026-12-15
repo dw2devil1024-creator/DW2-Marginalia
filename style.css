@@ -173,3 +173,6 @@ body.dw2m-highlight-a ::highlight(dw2m-sage-a),body.dw2m-highlight-b ::highlight
 #dw2m-root .dw2m-heat-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
 #dw2m-root .dw2m-heat-cell{aspect-ratio:1;min-height:0!important;padding:0!important;border-radius:3px!important;background:#ffffff0b!important}
 #dw2m-root .dw2m-heat-cell[data-level="1"]{background:#8b7265!important}#dw2m-root .dw2m-heat-cell[data-level="2"]{background:#ac8875!important}#dw2m-root .dw2m-heat-cell[data-level="3"]{background:#c3a08a!important}#dw2m-root .dw2m-heat-cell[data-level="4"]{background:#dfbba0!important}
+
+/* v0.3.3 */
+#dw2m-root .dw2m-live-card.dw2m-image-editable{pointer-events:auto!important}

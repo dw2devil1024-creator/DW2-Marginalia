@@ -72,3 +72,6 @@ Default card book title now uses the saved character/group display name instead 
 
 ## v0.3.2
 Independent date/book/chapter/watermark controls, scoped source overrides, quote punctuation, known-name masking, role notebook and 84-day local collection heatmap. Persistent custom avatars, formatting capture and template image replacement are deferred. Hard-coded imported text may not follow switches; masking does not guarantee anonymity. Source overrides are local, not in excerpt backup. iOS integration unverified.
+
+## v0.3.3
+Custom local avatar option (256px square), preview/free-layout image replacement through image tap or source drawer with ask/session/persistent mode. Original semantic italic and strike ranges captured for new excerpts; recover for older excerpts when exact source is still mounted. Horizontal cards preserve these formats when enabled; vertical text and manually edited body use plain text. Settings and images are local; existing excerpt JSON does not include template/setting backups. iOS integration and image-picker gesture remain unverified.
