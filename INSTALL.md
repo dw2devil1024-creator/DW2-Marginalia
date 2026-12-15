@@ -96,3 +96,6 @@ Sharper Canvas settings previews with 2–3x DPR-aware backing resolution and lo
 
 ## v0.4.6
 Recover closed IndexedDB connections for templates and fonts. Coalesce concurrent opens, invalidate closed/version-changed handles, retry transaction creation only, and preserve atomic write semantics. Retry template reads, distinguish read failures from an empty library, add manual reload, and block empty exports after failed reads. Existing database names, versions and stores unchanged; no database deletion or migration. iOS integration unverified.
+
+## v0.4.7
+Compact 42 CSS-pixel selection toolbar, single row with a right-arrow secondary action page and back arrow. Explicit height constraints for container, row and buttons to resist TT theme stretching; no changed capture, mark or collection logic. Selection positioning prefers below the selected text, otherwise above or within the viewport. iOS visual verification pending.
