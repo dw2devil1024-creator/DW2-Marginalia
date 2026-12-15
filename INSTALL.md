@@ -81,3 +81,6 @@ Four fixed settings tabs, collapsible live typography/colour sample (not an exac
 
 ## v0.4.1 — Editorial fidelity
 Correct root-state CSS selectors, custom accessible switch buttons, compact two-column provenance fields, lightweight icon header, three separate stats tiles, search icon, borderless role cards and heatmap, default book-icon cover with optional real avatar. Homepage filters and extra actions moved into a disclosure; data backup shortcut opens the existing data settings. Actual counts and dates retained. No changes to capture, storage or image export. iOS appearance still requires device verification.
+
+## v0.4.2
+Restore avatar covers by default (one-time migration from v0.4.1's icon default; subsequent explicit icon choices retained). Restore Georgia serif statistics numerals while retaining the champagne colour. Matching circular settings/journal and close controls; the first switches to a book icon inside settings. Returning to the journal prompts to save pending settings, or stays in the editor. No changes to excerpt records or renderer. iOS visual verification pending.
