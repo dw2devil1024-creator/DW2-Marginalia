@@ -98,6 +98,45 @@ function editorialAppearance(){
  return {mode,position,coords,fraction,previewScale};
 }
 
+
+function reconnectingStore(idb,signal,name,store,label){
+ let db=null,opening=null,closed=false;
+ function unavailable(){return closed||signal.aborted;}
+ function invalidate(target){if(db===target)db=null;try{target.close();}catch{}}
+ function open(){
+  if(unavailable())return Promise.reject(Error("扩展已关闭"));
+  if(db)return Promise.resolve(db);if(opening)return opening;
+  const p=new Promise((resolve,reject)=>{
+   if(!idb){reject(Error("当前 WebView 不支持本地数据库"));return;}
+   let q,done=false,timer;
+   function finish(err,value){if(done){if(value)invalidate(value);return;}done=true;clearTimeout(timer);err?reject(err):resolve(value);}
+   try{q=idb.open(name,1);}catch(e){finish(e);return;}
+   timer=setTimeout(()=>finish(Error(label+"连接超时，请重试")),8000);
+   q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains(store))q.result.createObjectStore(store,{keyPath:"id"});};
+   q.onerror=()=>finish(q.error||Error(label+"无法打开"));
+   q.onblocked=()=>finish(Error(label+"暂被占用，请重试"));
+   q.onsuccess=()=>{const next=q.result;if(done||unavailable()){invalidate(next);finish(Error("扩展已关闭或连接已过期"));return;}db=next;next.onversionchange=()=>invalidate(next);next.onclose=()=>invalidate(next);finish(null,next);};
+  });
+  opening=p;p.then(()=>{if(opening===p)opening=null;},()=>{if(opening===p)opening=null;});return p;
+ }
+ async function run(mode,fn){
+  for(let attempt=0;attempt<3;attempt++){
+   const current=await open();if(unavailable())throw Error("扩展已关闭");
+   let tx;try{tx=current.transaction(store,mode);}catch(e){if(e?.name==="InvalidStateError"||/closing|closed/i.test(String(e?.message||""))){invalidate(current);if(attempt<2)continue;}throw e;}
+   // Only retry before a transaction starts. Never replay an uncertain write.
+   return new Promise((resolve,reject)=>{
+    let req,settled=false;function fail(e){if(!settled){settled=true;reject(e||Error(label+"操作失败"));}}
+    tx.oncomplete=()=>{if(!settled){settled=true;try{resolve(req?.result);}catch(e){reject(e);}}};
+    tx.onabort=()=>fail(tx.error||Error(label+"操作已中止，请重试"));
+    tx.onerror=()=>{}; // Let IndexedDB abort atomically and report its final error.
+    try{req=fn(tx.objectStore(store));}catch(e){try{tx.abort();}catch{}fail(e);}
+   });
+  }
+ }
+ function close(){closed=true;if(db)invalidate(db);}
+ return {run,close};
+}
+
 const runtime = function runtime(C){
  const w=window,d=document,slot=Symbol.for("dw2.marginalia.runtime");
  w[slot]?.();
@@ -129,22 +168,26 @@ const runtime = function runtime(C){
  function sourceOverride(mode,r){const k=ST.key(mode,r);return k?ST.clean(readSources()[k]):ST.clean(null);}
  function putSource(mode,r,value){const k=ST.key(mode,r);if(!k){tip("请先进入对应聊天");return false;}try{const all=readSources();all[k]=ST.clean(value);const raw=JSON.stringify(all);if(raw.length>500000)throw Error("出处设置容量已满");w.localStorage.setItem(SOURCE_KEY,raw);return true;}catch(e){tip("出处保存失败："+e.message);return false;}}
 
- const TC=templateCodec(),templates=new Map();let templateDB=null,templateError="",h2cPromise=null;
- function templateStore(){if(templateDB)return Promise.resolve(templateDB);return new Promise((resolve,reject)=>{const q=w.indexedDB.open("DW2_Marginalia_Templates",1);q.onupgradeneeded=()=>q.result.createObjectStore("templates",{keyPath:"id"});q.onerror=()=>reject(q.error||Error("模板库无法读取"));q.onsuccess=()=>{if(signal.aborted){q.result.close();reject(Error("扩展已关闭"));return;}templateDB=q.result;resolve(q.result);};});}
- async function templateTx(mode,fn){const db=await templateStore();return new Promise((resolve,reject)=>{const tx=db.transaction("templates",mode);const result=fn(tx.objectStore("templates"));tx.oncomplete=()=>resolve(result?.result);tx.onabort=tx.onerror=()=>reject(tx.error||Error("模板保存失败"));});}
+ const TC=templateCodec(),templates=new Map();let templateError="",templateLoaded=false,templateLoadTask=null,h2cPromise=null;
+ const templateConnection=reconnectingStore(w.indexedDB,signal,"DW2_Marginalia_Templates","templates","模板库");
+ function templateTx(mode,fn){return templateConnection.run(mode,fn);}
  function registerTemplate(t){templates.set(t.id,t);CE.themes[t.id]={name:t.name,bg:"#faf5eb",fg:"#423a34",accent:"#9b8572"};}
- const templatesReady=(async()=>{try{for(const t of await templateTx("readonly",s=>s.getAll())){if(!/^tpl_[a-z0-9]{8,64}$/.test(t.id))continue;try{const v=TC.portable(TC.exportOne(t),t.name);registerTemplate({...v,id:t.id});}catch(e){templateError="部分旧模板无法安全加载";}}}catch(e){templateError=e.message;}})();
- async function importTemplateFiles(list){await templatesReady;const added=[],errors=[];for(const f of list){try{if(f.size>16000000)throw Error("文件超过 16 MB");const result=TC.parse(f.name,await f.text());for(const t of result.accepted)added.push(t);errors.push(...result.errors);}catch(e){errors.push(f.name+": "+e.message);}}
+ function reloadTemplates(){if(templateLoadTask)return templateLoadTask;const task=(async()=>{try{const records=await templateTx("readonly",s=>s.getAll());if(signal.aborted)return false;const loaded=[];let skipped=0;for(const t of records){if(!t||!/^tpl_[a-z0-9]{8,64}$/.test(t.id)){skipped++;continue;}try{const v=TC.portable(TC.exportOne(t),t.name);loaded.push({...v,id:t.id});}catch{skipped++;}}
+   for(const t of loaded)registerTemplate(t);templateLoaded=true;templateError=skipped?"有 "+skipped+" 套旧模板无法安全加载，原始记录已保留":"";return true;
+  }catch(e){templateError=String(e?.message||e);return false;}})();templateLoadTask=task;task.then(()=>{if(templateLoadTask===task)templateLoadTask=null;});return task;}
+ function ensureTemplates(){return templateLoaded?Promise.resolve(true):reloadTemplates();}
+ const templatesReady=reloadTemplates();
+ async function importTemplateFiles(list){if(!await ensureTemplates())throw Error("模板库读取失败，请先重新读取："+templateError);const added=[],errors=[];for(const f of list){try{if(f.size>16000000)throw Error("文件超过 16 MB");const result=TC.parse(f.name,await f.text());for(const t of result.accepted)added.push(t);errors.push(...result.errors);}catch(e){errors.push(f.name+": "+e.message);}}
   const unique=[],known=new Set(Array.from(templates.values(),t=>JSON.stringify(TC.exportOne(t))));for(const t of added){const k=JSON.stringify(TC.exportOne(t));if(known.has(k))continue;known.add(k);unique.push(t);}if(templates.size+unique.length>150||Array.from(known).reduce((n,x)=>n+x.length,0)>60000000)throw Error("模板库已达容量上限（150套 / 约60MB）");
   if(unique.length){await templateTx("readwrite",s=>{for(const t of unique)s.put(t);});for(const t of unique)registerTemplate(t);}return {added:unique.length,errors};}
- function exportTemplates(t){const payload=t?TC.exportOne(t):{templates:Array.from(templates.values(),TC.exportOne)};const b=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),u=URL.createObjectURL(b),a=el("a");a.href=u;a.download=(t?"DW2-template":"DW2-templates")+".json";root.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);}
+ async function exportTemplates(t){if(!await ensureTemplates()){tip("模板库读取失败，未导出空备份："+templateError);return;}const payload=t?TC.exportOne(t):{templates:Array.from(templates.values(),TC.exportOne)};const b=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),u=URL.createObjectURL(b),a=el("a");a.href=u;a.download=(t?"DW2-template":"DW2-templates")+".json";root.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);}
  async function loadRenderer(){if(h2cPromise)return h2cPromise;h2cPromise=new Promise((resolve,reject)=>{const node=el("script");node.src=new URL("./lib/html2canvas.min.js",import.meta.url).href;node.onload=()=>typeof w.html2canvas==="function"?resolve(w.html2canvas):reject(Error("本地图片渲染器未加载"));node.onerror=()=>reject(Error("无法加载本地图片渲染器"));d.head.append(node);}).catch(e=>{h2cPromise=null;throw e;});return bounded(h2cPromise,5000,"本地图片渲染器");}
 
  try{prefs=CE.normalize(JSON.parse(w.localStorage.getItem(PREF_KEY)||"null"));}catch{}
 
- const fontLibrary=new Map();let fontDB=null,fontBusy=false,fontError="";
- function openFontDB(){if(fontDB)return Promise.resolve(fontDB);return new Promise((resolve,reject)=>{if(!w.indexedDB){reject(Error("当前 WebView 不支持字体存储"));return;}const q=w.indexedDB.open("DW2_Marginalia_Fonts",1);q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains("fonts"))q.result.createObjectStore("fonts",{keyPath:"id"});};q.onsuccess=()=>{if(signal.aborted){q.result.close();reject(Error("扩展已关闭"));return;}fontDB=q.result;resolve(fontDB);};q.onerror=()=>reject(q.error||Error("字体数据库无法打开"));q.onblocked=()=>reject(Error("字体数据库被占用"));});}
- async function dbFonts(action,value){const db=await openFontDB();return new Promise((resolve,reject)=>{const tx=db.transaction("fonts",action==="getAll"?"readonly":"readwrite"),st=tx.objectStore("fonts");const req=action==="getAll"?st.getAll():action==="put"?st.put(value):st.delete(value);tx.oncomplete=()=>resolve(req.result);tx.onerror=tx.onabort=()=>reject(tx.error||Error("字体存储失败"));});}
+ const fontLibrary=new Map();let fontBusy=false,fontError="";
+ const fontConnection=reconnectingStore(w.indexedDB,signal,"DW2_Marginalia_Fonts","fonts","字体库");
+ function dbFonts(action,value){return fontConnection.run(action==="getAll"?"readonly":"readwrite",st=>action==="getAll"?st.getAll():action==="put"?st.put(value):st.delete(value));}
  async function installFont(rec){if(!rec||!/^local_[a-z0-9]{8,64}$/.test(rec.id)||typeof rec.name!=="string"||!(rec.bytes instanceof ArrayBuffer)||rec.bytes.byteLength>40*1024*1024)throw Error("字体格式无效");if(typeof w.FontFace!=="function"||!d.fonts)throw Error("当前 WebView 不支持导入字体");const face=new w.FontFace("dw2m_"+rec.id,rec.bytes);await face.load();if(signal.aborted)throw Error("扩展已关闭");d.fonts.add(face);fontLibrary.set(rec.id,{id:rec.id,name:rec.name,face});return face;}
  const fontsReady=(async()=>{try{const records=await dbFonts("getAll");for(const rec of records.slice(0,8)){try{await installFont(rec);}catch(e){fontError="部分字体无法加载";}}}catch(e){fontError=String(e?.message||e);}})();
  const webFontReady=new Set(),webFontLinks=new Map(),webFontLoading=new Map();
@@ -252,7 +295,7 @@ const runtime = function runtime(C){
  function openList(){resetSelection();read();editing=false;displayLimit=40;show();render();}
  function openFromControl(ev){ev?.preventDefault();ev?.stopPropagation();try{if(overlay.hidden){inspectSelection();if(pending){openCard({...pending});return;}openList();}}catch(err){console.error("[DW2 Marginalia] open failed",err);show();main.replaceChildren(el("div","dw2m-empty","手札打开失败："+String(err?.message||err)),button("重试",()=>{close();openFromControl();}));tip("打开失败，请截图反馈");}}
  let menuEntry=null,settingsEntry=null;
- function installEntries(){const menu=d.getElementById("extensionsMenu");if(menu&&!menuEntry?.isConnected){menuEntry=el("div","list-group-item flex-container flexGap5 interactable");menuEntry.id="dw2m-menu-open";menuEntry.tabIndex=0;menuEntry.setAttribute("role","button");const icon=el("i","fa-solid fa-book-open");icon.setAttribute("aria-hidden","true");menuEntry.append(icon,el("span","","Marginalia · 页间拾语"));on(menuEntry,"click",openFromControl);on(menuEntry,"keydown",ev=>{if(ev.key==="Enter"||ev.key===" ")openFromControl(ev);});menu.append(menuEntry);}const host=d.getElementById("extensions_settings2")||d.getElementById("extensions_settings");if(host&&!settingsEntry?.isConnected){settingsEntry=el("div");settingsEntry.id="dw2m-settings";const title=el("div","","DW2 · Marginalia v0.4.5");const b=el("button","menu_button","打开页间拾语");b.type="button";on(b,"click",openFromControl);settingsEntry.append(title,b);host.append(settingsEntry);}}
+ function installEntries(){const menu=d.getElementById("extensionsMenu");if(menu&&!menuEntry?.isConnected){menuEntry=el("div","list-group-item flex-container flexGap5 interactable");menuEntry.id="dw2m-menu-open";menuEntry.tabIndex=0;menuEntry.setAttribute("role","button");const icon=el("i","fa-solid fa-book-open");icon.setAttribute("aria-hidden","true");menuEntry.append(icon,el("span","","Marginalia · 页间拾语"));on(menuEntry,"click",openFromControl);on(menuEntry,"keydown",ev=>{if(ev.key==="Enter"||ev.key===" ")openFromControl(ev);});menu.append(menuEntry);}const host=d.getElementById("extensions_settings2")||d.getElementById("extensions_settings");if(host&&!settingsEntry?.isConnected){settingsEntry=el("div");settingsEntry.id="dw2m-settings";const title=el("div","","DW2 · Marginalia v0.4.6");const b=el("button","menu_button","打开页间拾语");b.type="button";on(b,"click",openFromControl);settingsEntry.append(title,b);host.append(settingsEntry);}}
  function openEditor(r,existing){clearCard();resetSelection();editing=true;show();main.replaceChildren();const title=el("div","dw2m-row");title.append(button("‹ 手札",()=>{editing=false;render();}),el("span","dw2m-meta",r.character+" · 楼层 "+r.floor));main.append(title,el("div","dw2m-quote",r.text),el("div","dw2m-meta","我的批注"));
   const note=el("textarea","dw2m-field");note.value=r.note;note.maxLength=C.MAX;note.placeholder="记下这一刻的感想…";on(note,"input",()=>r.note=note.value);main.append(note);
   const colors=el("div","dw2m-row");for(const col of C.colors){const x=button({gold:"香槟",rose:"雾粉",sage:"灰绿"}[col],()=>{r.color=col;for(const n of $$("[data-color]",colors))n.setAttribute("aria-pressed",String(n.dataset.color===col));});x.dataset.color=col;x.setAttribute("aria-pressed",String(r.color===col));colors.append(x);}
@@ -336,9 +379,9 @@ const runtime = function runtime(C){
   const templateSection=edSection("01 / TEMPLATE LIBRARY","模板收藏库");dataPanel.append(templateSection);
   const picker=el("input");picker.type="file";picker.accept=".json,.css,application/json,text/css";picker.multiple=true;picker.hidden=true;const importBtnTpl=button("＋ 批量导入模板 JSON / CSS",()=>picker.click(),"dw2m-wide"),tplStatus=el("div","dw2m-meta","支持书摘 CSS JSON、整包和基础自由排版；外部图片与字体资源不会自动加载。"),tplList=el("div","dw2m-template-list");
   const tplManage=el("details","dw2m-disclosure");tplManage.append(el("summary","","管理已导入模板"),tplList);
-  function drawTplList(){tplList.replaceChildren();const select=selectTheme.querySelector("select");if(select){select.replaceChildren();for(const [id,t] of Object.entries(CE.themes)){const o=el("option","",t.name);o.value=id;select.append(o);}select.value=CE.themes[s.theme]?s.theme:"london";}for(const t of templates.values()){const row=el("div","dw2m-row");row.append(el("span","",t.name),button("导出",()=>exportTemplates(t)),button("删除",async()=>{if(!w.confirm("删除模板「"+t.name+"」？书摘不会删除。"))return;try{await templateTx("readwrite",st=>st.delete(t.id));templates.delete(t.id);delete CE.themes[t.id];if(s.theme===t.id)s.theme="london";if(prefs.theme===t.id)savePrefs({...prefs,theme:"london"},true);drawTplList();refresh();}catch(e){tip(e.message);}}));tplList.append(row);}if(!templates.size)tplList.append(el("div","dw2m-meta","还没有导入模板"));if(templateError)tplStatus.textContent=templateError;drawLayouts();drawPalettes();syncColors();}
-  on(picker,"change",async()=>{importBtnTpl.disabled=true;try{const result=await importTemplateFiles(Array.from(picker.files||[]));if(container.isConnected){drawTplList();refresh();tplStatus.textContent="已导入 "+result.added+" 套"+(result.errors.length?"；未导入：\n"+result.errors.join("\n"):"");}tip("导入 "+result.added+" 套模板");}catch(e){tplStatus.textContent=e.message;}finally{picker.value="";importBtnTpl.disabled=false;}});
-  templateSection.lastElementChild.append(importBtnTpl,picker,button("导出全部自定义模板",()=>exportTemplates()),tplStatus,tplManage);fontPanel.append(edSection("01 / TYPOGRAPHY","字体馆",groups));templatesReady.then(()=>{if(container.isConnected){drawTplList();refresh();}});
+  function drawTplList(){tplList.replaceChildren();const select=selectTheme.querySelector("select");if(select){select.replaceChildren();for(const [id,t] of Object.entries(CE.themes)){const o=el("option","",t.name);o.value=id;select.append(o);}select.value=CE.themes[s.theme]?s.theme:"london";}for(const t of templates.values()){const row=el("div","dw2m-row");row.append(el("span","",t.name),button("导出",()=>exportTemplates(t)),button("删除",async()=>{if(!w.confirm("删除模板「"+t.name+"」？书摘不会删除。"))return;try{await templateTx("readwrite",st=>st.delete(t.id));templates.delete(t.id);delete CE.themes[t.id];if(s.theme===t.id)s.theme="london";if(prefs.theme===t.id)savePrefs({...prefs,theme:"london"},true);drawTplList();refresh();}catch(e){tip(e.message);}}));tplList.append(row);}if(!templates.size)tplList.append(el("div","dw2m-meta",templateLoaded?"还没有导入模板":"模板库尚未成功读取，不能判断是否为空"));tplStatus.textContent=templateError?"模板库提示："+templateError:templateLoaded?"已读取 "+templates.size+" 套模板":"正在读取模板库…";drawLayouts();drawPalettes();syncColors();}
+  on(picker,"change",async()=>{importBtnTpl.disabled=true;try{const result=await importTemplateFiles(Array.from(picker.files||[]));if(container.isConnected){drawTplList();refresh();tplStatus.textContent="已导入 "+result.added+" 套"+(result.errors.length?"；未导入：\n"+result.errors.join("\n"):"");}tip("导入 "+result.added+" 套模板");}catch(e){tplStatus.textContent="导入未完成："+e.message;tip("模板导入未完成");}finally{picker.value="";importBtnTpl.disabled=false;}});
+  const reloadBtn=button("重新读取模板库",async()=>{reloadBtn.disabled=true;importBtnTpl.disabled=true;tplStatus.textContent="正在重新连接模板库…";try{await reloadTemplates();if(container.isConnected){drawTplList();refresh();}}finally{reloadBtn.disabled=false;importBtnTpl.disabled=false;}});templateSection.lastElementChild.append(importBtnTpl,picker,button("导出全部自定义模板",()=>exportTemplates()),reloadBtn,tplStatus,tplManage);fontPanel.append(edSection("01 / TYPOGRAPHY","字体馆",groups));ensureTemplates().then(()=>{if(container.isConnected){drawTplList();refresh();}});
   function drawFonts(){groups.replaceChildren();const sets=[["系统字体",Object.entries(CE.fontNames)],["在线字体",Object.entries(CE.namedFonts).filter(([id])=>Object.hasOwn(CE.webFonts,id)&&!fontLibrary.has(id)).map(([id,v])=>[id,v[0]])],["我的字体",Array.from(fontLibrary.values(),f=>[f.id,f.name])]];
    for(const [heading,entries] of sets){if(!entries.length)continue;groups.append(groupTitle(heading));const grid=el("div","dw2m-font-grid");for(const [id,label] of entries){const online=Object.hasOwn(CE.webFonts,id)&&!fontLibrary.has(id);const b=button("",()=>{if(online&&!permitFonts())return;s.font=id;for(const x of groups.querySelectorAll("[data-font]"))x.setAttribute("aria-pressed",String(x.dataset.font===id));if(online){warmFonts();sample.style.setProperty("font-family",fontPreviewStack(id),"important");}refresh();},"dw2m-font");b.dataset.font=id;b.setAttribute("aria-pressed",String(s.font===id));const sample=el("span","dw2m-font-sample","春山如梦 Aa");sample.style.setProperty("font-family",fontPreviewStack(id),"important");const status=el("span","dw2m-palette-name",label);b.append(sample,status);grid.append(b);}groups.append(grid);}
    if(fontError)fontStatus.textContent="本地字体提示："+fontError;
@@ -603,7 +646,7 @@ const runtime = function runtime(C){
     tip("图片已更换");if(!disposed&&s.theme===t.id)queueCard();}catch(e){tip("换图失败："+e.message);}finally{cleanup();}});studioSignal.addEventListener("abort",cleanup,{once:true});input.click();}
   function drawImageReplacements(){const t=templates.get(s.theme);if(t?.kind!=="layout")return;const items=t.doc.map((b,i)=>({b,i})).filter(x=>x.b.t==="img");if(!items.length&&!t.page?.bgImg)return;drawerBody.append(groupTitle("自由排版 · 更换图片"));if(t.page?.bgImg)drawerBody.append(sb("更换背景图",()=>replaceTemplateImage(t,-1)));for(const [i,x] of items.entries())drawerBody.append(sb("更换图片 "+(i+1),()=>replaceTemplateImage(t,x.i)));}
   function openDrawer(kind){if(disposed)return;if(drawerKind===kind&&!drawer.hidden){closeDrawer();return;}drawerKind=kind;drawerBody.replaceChildren();drawer.hidden=false;drawerBody.scrollTop=0;
-   if(kind==="template"){warmFonts();drawTemplates();templatesReady.then(()=>{if(!disposed&&drawerKind==="template"&&templates.size){drawerBody.replaceChildren();drawTemplates();}});fontsReady.then(()=>{if(!disposed&&drawerKind==="template"&&fontLibrary.size){drawerBody.replaceChildren();drawTemplates();}});}
+   if(kind==="template"){warmFonts();drawTemplates();ensureTemplates().then(()=>{if(!disposed&&drawerKind==="template"&&templates.size){drawerBody.replaceChildren();drawTemplates();}});fontsReady.then(()=>{if(!disposed&&drawerKind==="template"&&fontLibrary.size){drawerBody.replaceChildren();drawTemplates();}});}
    else if(kind==="source"){title("编辑出处");drawerBody.append(textField("角色 / 作者",data.author,v=>{data.author=v;queueCard();}),textField("人设 / User",data.user,v=>{data.user=v;queueCard();}),textField("书名",data.book,v=>{data.book=v;queueCard();}),textField("章节",data.chapter,v=>{data.chapter=v;queueCard();}),button("按当前范围记住出处",()=>{if(putSource(s.sourceMode,record,data))tip("已保存出处");}),toggle("显示日期",s.showDate,v=>changeStyle("showDate",v)),toggle("显示书名",s.showBook,v=>changeStyle("showBook",v)),toggle("显示章名",s.showChapter,v=>changeStyle("showChapter",v)),choose("头像",[["char","角色 Char"],["user","人设 User"],["both","双人头像"],["custom","自定义头像"],["none","隐藏"]],s.avatarMode,v=>changeStyle("avatarMode",v)),avatarStatus,sb("重新读取头像",()=>{for(const k of Object.keys(avatarErrors))delete avatarErrors[k];queueCard();}),artLabel,sb("添加本地照片",()=>artFile.click()),sb("移除照片",()=>{artSeq++;if(art){art.width=art.height=1;art=null;}artLabel.textContent="未添加照片";queueCard();}),artFile,toggle("显示出处",s.source,v=>changeStyle("source",v)),toggle("显示水印",s.showWatermark,v=>changeStyle("showWatermark",v)),textField("水印",s.watermark,v=>changeStyle("watermark",v)));drawImageReplacements();}
    else if(kind==="text"){title("编辑正文");drawerBody.append(area("摘录正文","quote"),area("私人批注","note"),toggle("显示批注",s.note,v=>changeStyle("note",v)),toggle("原句引用符号",s.quoteMarks,v=>changeStyle("quoteMarks",v)),toggle("保留原文斜体",s.keepItalic,v=>changeStyle("keepItalic",v)),toggle("保留原文删除线",s.keepStrike,v=>changeStyle("keepStrike",v)),toggle("姓名打码",s.maskNames,v=>changeStyle("maskNames",v)),el("div","dw2m-meta","图片正文修改不影响原聊天；收藏保留原文。"));}
    else if(kind==="size"){title("字号与排版");drawerBody.append(slider("正文字号",s.size,13,30,1,v=>changeStyle("size",v)),slider("行距",s.leading,1.35,2.3,.05,v=>changeStyle("leading",v)),slider("字距",s.tracking,0,3,.25,v=>changeStyle("tracking",v)),slider("卡片宽度",s.width,320,720,10,v=>changeStyle("width",v)),choose("导出倍率",[[2,"2×"],[3,"3×"],[4,"4×"],[5,"5×"]],s.scale,v=>changeStyle("scale",Number(v))));}
@@ -664,7 +707,7 @@ const runtime = function runtime(C){
     const conf=CE.normalize(s),wantedFont=conf.font,width=conf.width,scale=conf.scale,ctx=canvas.getContext("2d");let fallbackNotice="";const data=dataForRender();if(!conf.showWatermark)conf.watermark="";if(conf.maskNames)conf.avatarMode="none";
     const isCompat=Object.hasOwn(legacyKeys,conf.theme)||/^tpl_/.test(conf.theme);
     if(isCompat){
-      if(/^tpl_/.test(conf.theme)&&!templates.has(conf.theme))await softWait(templatesReady,1500);
+      if(/^tpl_/.test(conf.theme)&&!templates.has(conf.theme))await softWait(ensureTemplates(),1500);
       if(disposed||token!==gen)return;
       const kinds=conf.avatarMode==="none"?[]:conf.avatarMode==="custom"?["custom"]:conf.theme==="banner"||conf.avatarMode==="both"?["char","user"]:[conf.avatarMode],before=kinds.filter(k=>avatarImages[k]).length;
       // Do not await avatars or network fonts before displaying the HTML card.
@@ -673,7 +716,7 @@ const runtime = function runtime(C){
       try{await renderCompat(conf,CE.colors(conf),kinds,token,data);return;}catch(e){if(disposed||token!==gen)return;throw Error("模板预览："+String(e?.message||e));}
     }
     releaseLive();const col=CE.colors(conf);
-    await softWait(templatesReady,1500);await softWait(fontsReady,1500);if(disposed||token!==gen)return;
+    await softWait(ensureTemplates(),1500);await softWait(fontsReady,1500);if(disposed||token!==gen)return;
     if(Object.hasOwn(CE.webFonts,conf.font)&&!fontLibrary.has(conf.font)){const task=prepareFont(conf.font,data.quote+(conf.note?data.note:"")+data.author+data.user+data.book+data.chapter+"春山如梦 Aa");const ready=await softWait(task,2200);if(disposed||token!==gen)return;if(!ready){conf.font="serif";fallbackNotice=" · 字体加载较慢，暂用备用字体";task.then(()=>{if(!disposed&&token===gen&&s.font===wantedFont)queueCard();},()=>{});}}
     const kinds=conf.avatarMode==="none"?[]:conf.avatarMode==="custom"?["custom"]:conf.theme==="banner"||conf.avatarMode==="both"?["char","user"]:[conf.avatarMode];
     await softWait(Promise.all(kinds.map(getAvatar)),3000);if(disposed||token!==gen){canvas.width=1;canvas.height=1;return;}avatarStatus.textContent=kinds.length?kinds.map(k=>(k==="char"?"角色":"人设")+(avatarImages[k]?"头像已读取":"头像不可用："+(avatarErrors[k]||"未找到来源"))).join(" · "):"头像已隐藏";
@@ -688,7 +731,7 @@ const runtime = function runtime(C){
   refreshNow();
  }
 
- function dispose(){clearCard();themeObserver?.disconnect();if(themeFrame)w.cancelAnimationFrame(themeFrame);for(const t of selectionRetries)clearTimeout(t);ac.abort();for(const link of webFontLinks.values())link.remove();webFontReady.clear();fontListeners.clear();fontTasks.clear();fontSamples.clear();for(const f of fontLibrary.values())d.fonts.delete(f.face);fontLibrary.clear();fontDB?.close();templateDB?.close();clearInterval(timer);clearTimeout(toastTimer);clearTimeout(selectionTimer);observer?.disconnect();if(frame)w.cancelAnimationFrame(frame);clearMarks();menuEntry?.remove();settingsEntry?.remove();root.remove();if(w[slot]===dispose)delete w[slot];}
+ function dispose(){clearCard();themeObserver?.disconnect();if(themeFrame)w.cancelAnimationFrame(themeFrame);for(const t of selectionRetries)clearTimeout(t);ac.abort();for(const link of webFontLinks.values())link.remove();webFontReady.clear();fontListeners.clear();fontTasks.clear();fontSamples.clear();for(const f of fontLibrary.values())d.fonts.delete(f.face);fontLibrary.clear();fontConnection.close();templateConnection.close();clearInterval(timer);clearTimeout(toastTimer);clearTimeout(selectionTimer);observer?.disconnect();if(frame)w.cancelAnimationFrame(frame);clearMarks();menuEntry?.remove();settingsEntry?.remove();root.remove();if(w[slot]===dispose)delete w[slot];}
  w[slot]=dispose;return dispose;
 };
 let dispose = null;

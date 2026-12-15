@@ -93,3 +93,6 @@ Settings live preview shares the original Canvas paint routine and the authorize
 
 ## v0.4.5
 Sharper Canvas settings previews with 2–3x DPR-aware backing resolution and logical CSS dimensions; PNG export unchanged. Auto appearance follows TT SmartTheme text/tint variables (TT v2.3.0), falls back to system when unavailable, explicit day/night preserved. Free-position launcher supports pointer dragging, click/drag separation, viewport clamping, local normalized position persistence and a reset control. No magnetic edge snapping or integration with other extensions' containers. Added 8px space below the role back button. iOS gesture and appearance integration remain unverified.
+
+## v0.4.6
+Recover closed IndexedDB connections for templates and fonts. Coalesce concurrent opens, invalidate closed/version-changed handles, retry transaction creation only, and preserve atomic write semantics. Retry template reads, distinguish read failures from an empty library, add manual reload, and block empty exports after failed reads. Existing database names, versions and stores unchanged; no database deletion or migration. iOS integration unverified.
