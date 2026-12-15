@@ -369,3 +369,10 @@ body.dw2m-highlight-a ::highlight(dw2m-sage-a),body.dw2m-highlight-b ::highlight
 #dw2m-root.dw2m-picking .dw2m-menu-main{grid-template-columns:1fr!important}
 #dw2m-root.dw2m-picking .dw2m-menu-main>.dw2m-btn{padding:5px 14px!important}
 @supports not (background:color-mix(in srgb,black,white)){#dw2m-root .dw2m-toolbar{background:var(--dw2m-bg)!important}}
+
+/* v0.4.5 — sharp preview, TT appearance, free-position launcher */
+#dw2m-root .dw2m-ed-preview-canvas{max-height:none!important;image-rendering:auto!important}
+#dw2m-root .dw2m-ed-home-roles .dw2m-role-shelf:has(>.dw2m-role-back)+.dw2m-list{margin-top:8px!important}
+#dw2m-root .dw2m-launcher{touch-action:none!important;user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important;cursor:grab}
+#dw2m-root .dw2m-launcher[data-positioned=true]{left:var(--dw2m-launch-x)!important;top:var(--dw2m-launch-y)!important;right:auto!important;bottom:auto!important}
+#dw2m-root .dw2m-launcher.dw2m-dragging{cursor:grabbing;transition:none!important}

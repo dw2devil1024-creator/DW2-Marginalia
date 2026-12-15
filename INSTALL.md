@@ -90,3 +90,6 @@ Keep the existing role cover choice and original icon default, without forcing a
 
 ## v0.4.4 — Éditorial II
 Settings live preview shares the original Canvas paint routine and the authorized/imported HTML card builder with the studio. Synthetic text and placeholder avatars; no PNG encoding or excerpt writes in settings. Template-specific imported styles may override global palette. Two-layer selection toolbar with expandable secondary actions; six home actions above role filter, narrow-screen fallback. Existing cover preference, header, stats, data and export paths retained. iOS integration remains unverified.
+
+## v0.4.5
+Sharper Canvas settings previews with 2–3x DPR-aware backing resolution and logical CSS dimensions; PNG export unchanged. Auto appearance follows TT SmartTheme text/tint variables (TT v2.3.0), falls back to system when unavailable, explicit day/night preserved. Free-position launcher supports pointer dragging, click/drag separation, viewport clamping, local normalized position persistence and a reset control. No magnetic edge snapping or integration with other extensions' containers. Added 8px space below the role back button. iOS gesture and appearance integration remain unverified.
