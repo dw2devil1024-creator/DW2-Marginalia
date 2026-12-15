@@ -96,3 +96,31 @@
 /* v0.2.3: font samples are isolated from host theme typography */
 #dw2m-root .dw2m-font .dw2m-font-sample{font-size:17px!important;font-weight:400!important;line-height:1.45!important;letter-spacing:0!important;}
 #dw2m-root .dw2m-font-slot>.dw2m-font{width:100%!important;min-height:63px}
+
+/* v0.2.4 · preview-first studio with compact bottom controls */
+#dw2m-root.dw2m-studio-mode .dw2m-overlay:not([hidden]){padding: max(10px,var(--tt-inset-top,0px)) 12px max(10px,var(--tt-viewport-bottom-inset,0px))!important;background:#000a;align-items:center}
+#dw2m-root.dw2m-studio-mode .dw2m-dialog{background:transparent!important;border:0!important;border-radius:0!important;width:min(560px,100%)!important;height:100%;max-height:100%!important;overflow:visible;box-shadow:none!important}
+#dw2m-root.dw2m-studio-mode .dw2m-head{display:none!important}
+#dw2m-root.dw2m-studio-mode .dw2m-notice{display:none!important}
+#dw2m-root.dw2m-studio-mode .dw2m-main{position:relative;flex:1;min-height:0;overflow:hidden!important;padding:0!important;gap:0;justify-content:center}
+#dw2m-root .dw2m-studio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:0;max-height:100%;width:100%;flex:1 1 auto}
+#dw2m-root.dw2m-studio-mode .dw2m-image-preview{display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:auto;overscroll-behavior:contain;min-height:0;max-height:100%;width:100%;padding:0;background:transparent;border:0;flex:0 1 auto}
+#dw2m-root.dw2m-studio-mode .dw2m-card-image{max-width:100%!important;max-height:100%!important;width:auto!important;height:auto!important;min-height:0;flex:0 1 auto;object-fit:contain;border-radius:12px;box-shadow:0 6px 30px #0004}
+#dw2m-root.dw2m-studio-mode .dw2m-image-preview>.dw2m-meta{flex:none;text-align:center;font-size:10px;color:#d7c7bd}
+#dw2m-root .dw2m-studio-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;flex:none;padding:2px 0 7px}
+#dw2m-root .dw2m-studio-actions>.dw2m-btn{border-radius:999px!important;background:#302b2ce8!important;border-color:#ffffff28!important;min-height:34px;padding:6px 13px;font-size:12px!important}
+#dw2m-root .dw2m-studio-actions>.dw2m-primary{background:#d6bdb0!important;color:#372e2d!important}
+#dw2m-root .dw2m-studio-drawer{flex:0 0 auto;max-height:min(48%,460px);width:100%;display:flex;flex-direction:column;background:#211f22f7;border:1px solid #ffffff12;border-radius:18px 18px 12px 12px;overflow:hidden;box-shadow:0 -10px 40px #0005}
+#dw2m-root .dw2m-studio-drawer[hidden]{display:none!important}
+#dw2m-root .dw2m-drawer-handle{width:34px;height:4px;border-radius:4px;background:#ffffff30;margin:9px auto 2px;flex:none}
+#dw2m-root .dw2m-drawer-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 12px 8px;display:flex;flex-direction:column;gap:5px}
+#dw2m-root .dw2m-drawer-body>*{flex-shrink:0}
+#dw2m-root .dw2m-drawer-done{border:0!important;border-top:1px solid #ffffff15!important;border-radius:0!important;min-height:38px;flex:none}
+#dw2m-root .dw2m-quick-row{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:4px 1px 6px;touch-action:pan-x}
+#dw2m-root .dw2m-quick-row::-webkit-scrollbar{display:none}
+#dw2m-root .dw2m-quick-row>.dw2m-btn{flex:0 0 auto;min-height:38px;padding:8px 15px;white-space:nowrap!important;min-width:58px}
+#dw2m-root .dw2m-quick-row>.dw2m-btn[aria-pressed=true]{box-shadow:inset 0 0 0 1px #d1b8a0!important;border-color:#d1b8a0!important}
+#dw2m-root .dw2m-quick-row>.dw2m-quick-color{min-width:42px;width:42px;height:40px;padding:0;font-size:18px!important}
+#dw2m-root .dw2m-quick-custom{display:flex;gap:15px}
+#dw2m-root .dw2m-quick-custom>.dw2m-setting{flex:1}
+#dw2m-root .dw2m-drawer-body .dw2m-setting-title{padding:5px 0 1px;border:0}
