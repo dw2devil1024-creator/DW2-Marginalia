@@ -69,3 +69,6 @@ Live HTML preview for the eight authorized original styles and imported template
 
 ## v0.3.1
 Default card book title now uses the saved character/group display name instead of the raw TT chat filename. Applies to original, DW2 and imported templates through the shared card data. Author, excerpt user and editable chapter remain separate; manual source edits are preserved for the current card. Raw chat filename, scope and record storage are unchanged. Missing title defaults to 摘录; no cross-chat persona fallback.
+
+## v0.3.2
+Independent date/book/chapter/watermark controls, scoped source overrides, quote punctuation, known-name masking, role notebook and 84-day local collection heatmap. Persistent custom avatars, formatting capture and template image replacement are deferred. Hard-coded imported text may not follow switches; masking does not guarantee anonymity. Source overrides are local, not in excerpt backup. iOS integration unverified.
