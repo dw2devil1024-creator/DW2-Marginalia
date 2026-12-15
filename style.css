@@ -152,3 +152,7 @@ body.dw2m-highlight-a ::highlight(dw2m-sage-a),body.dw2m-highlight-b ::highlight
 #dw2m-root .dw2m-template-list{display:flex;flex-direction:column;gap:6px;padding:8px 0}
 #dw2m-root .dw2m-template-list .dw2m-row>span{flex:1;min-width:0;overflow-wrap:anywhere}
 #dw2m-root .dw2m-options .dw2m-meta{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* v0.2.9 · keep eight actions visually identical even while export is pending */
+#dw2m-root .dw2m-studio-actions>.dw2m-btn,#dw2m-root .dw2m-studio-actions>.dw2m-btn:disabled{opacity:1!important;background:#302b2ce8!important;color:var(--dw2m-fg)!important;border-color:#ffffff28!important;box-shadow:none!important;filter:none!important;-webkit-text-fill-color:currentColor!important}
+#dw2m-root .dw2m-studio-actions>.dw2m-btn:disabled{cursor:default}
