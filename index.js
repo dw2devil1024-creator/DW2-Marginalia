@@ -17,6 +17,19 @@ const core = function core(){
  const offsets=(r,text)=>hash(text)===r.hash&&text.slice(r.start,r.end)===r.text?[r.start,r.end]:null;
  return {KEY,MAX,LIMIT,colors,hash,scope,uid,validate,decode,encode,anchor,merge,offsets};
 };
+const cardEngine = function cardEngine(){
+ const themes={london:{name:"伦敦 · 私人杂志",bg:"#202024",fg:"#eee4db",accent:"#b8a398"},shijian:{name:"诗笺 · 雾粉",bg:"#f1e7e7",fg:"#51434b",accent:"#a77e8b"},yuehen:{name:"月痕 · 香槟",bg:"#eee7d8",fg:"#4f4639",accent:"#9d8459"}};
+ const fonts={serif:'"Songti SC","STSong",Georgia,serif',sans:'-apple-system,"PingFang SC",sans-serif',kai:'"Kaiti SC",KaiTi,serif'};
+ const defaults={theme:"london",font:"serif",size:19,leading:1.8,tracking:0,width:480,scale:3,note:true,source:true,watermark:"DW2 · MARGINALIA",twoPoint:true,color:"gold",launcher:true};
+ const clamp=(n,a,b,d)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):d;
+ const hex=(v,f)=>/^#[0-9a-f]{6}$/i.test(v||"")?v:f;
+ function normalize(s){s=s&&typeof s==="object"?s:{};return {...defaults,theme:Object.hasOwn(themes,s.theme)?s.theme:defaults.theme,font:Object.hasOwn(fonts,s.font)?s.font:defaults.font,size:Math.round(clamp(s.size,13,30,19)),leading:clamp(s.leading,1.35,2.3,1.8),tracking:clamp(s.tracking,0,3,0),width:Math.round(clamp(s.width,320,720,480)),scale:[2,3,4,5].includes(Number(s.scale))?Number(s.scale):3,note:s.note!==false,source:s.source!==false,watermark:typeof s.watermark==="string"?s.watermark.slice(0,80):defaults.watermark,twoPoint:s.twoPoint!==false,launcher:s.launcher!==false,color:["gold","rose","sage"].includes(s.color)?s.color:"gold",bg:hex(s.bg,""),fg:hex(s.fg,"")};}
+ function glyphs(s){if(typeof Intl.Segmenter==="function")return Array.from(new Intl.Segmenter("zh",{granularity:"grapheme"}).segment(s),x=>x.segment);return Array.from(s);}
+ function wrap(text,max,measure){const result=[];for(const paragraph of String(text).replace(/\r\n?/g,"\n").split("\n")){let line="";for(const g of glyphs(paragraph)){if(line&&measure(line+g)>max){result.push(line);line=g;}else line+=g;}result.push(line);}return result;}
+ function paginate(items,capacity){if(!Number.isFinite(capacity)||capacity<=0)throw Error("卡片尺寸不足");const result=[];let page=[],used=0;for(const item of items){if(item.height>capacity)throw Error("文字尺寸超出卡片范围");if(page.length&&used+item.height>capacity){result.push(page);page=[];used=0;}page.push(item);used+=item.height;}if(page.length||!result.length)result.push(page);return result;}
+ function colors(s){return {...themes[s.theme],bg:hex(s.bg,themes[s.theme].bg),fg:hex(s.fg,themes[s.theme].fg)};}
+ return {themes,fonts,defaults,normalize,glyphs,wrap,paginate,colors};
+};
 const runtime = function runtime(C){
  const w=window,d=document,slot=Symbol.for("dw2.marginalia.runtime");
  w[slot]?.();
@@ -31,6 +44,11 @@ const runtime = function runtime(C){
  const managed=api?.chatSurface?.isManagedOwnershipRequired?.()===true;
  const highlighter=!managed&&!!w.CSS?.highlights&&typeof w.Highlight==="function";
  let rows=[],pending=null,whole=false,selectionTimer=0,toastTimer=0,frame=0,observer=null,observed=null,editing=false,filter="all",query="",role="",readError="",previousFocus=null;
+ const CE=cardEngine(),PREF_KEY="DW2_MARGINALIA_PREFS_V1";
+ let firstAnchor=null,cardDispose=null,prefs=CE.normalize(null);
+ try{prefs=CE.normalize(JSON.parse(w.localStorage.getItem(PREF_KEY)||"null"));}catch{}
+ function clearCard(){if(cardDispose){const fn=cardDispose;cardDispose=null;fn();}}
+ function savePrefs(next){const normalized=CE.normalize(next);try{w.localStorage.setItem(PREF_KEY,JSON.stringify(normalized));prefs=normalized;launcher.hidden=!prefs.launcher;tip("设置已保存");return true;}catch(err){tip("设置保存失败："+err.message);return false;}}
  let displayLimit=40, lastScope="";
  const root=el("div");root.id="dw2m-root";root.dataset.ttMobileSurface="none";
  const launcher=button("",openFromControl,"dw2m-launcher");
@@ -40,14 +58,16 @@ const runtime = function runtime(C){
  const overlay=el("div","dw2m-overlay");overlay.hidden=true;overlay.dataset.ttMobileSurface="backdrop";
  const dialog=el("section","dw2m-dialog");dialog.id="dw2m-dialog";dialog.dataset.ttMobileSurface="fullscreen-window";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label","页间拾语");dialog.tabIndex=-1;
  const head=el("header","dw2m-head"),brand=el("div");brand.append(el("div","dw2m-title","Marginalia."),el("div","dw2m-kicker","DW2 / 页间拾语 · PRIVATE NOTES"));
- head.append(brand,button("×",close,"dw2m-close"));
+ const headTools=el("div","dw2m-head-tools");headTools.append(button("设置",openSettings),button("×",close,"dw2m-close"));head.append(brand,headTools);
  const notice=el("div","dw2m-notice");notice.setAttribute("role","status");notice.setAttribute("aria-live","polite");
  const main=el("div","dw2m-main");dialog.append(head,notice,main);overlay.append(dialog);
  const bar=el("div","dw2m-toolbar");bar.hidden=true;bar.dataset.ttMobileSurface="free-window";
  const add=button("＋ 摘录",()=>{if(pending)openEditor({...pending},false);},"dw2m-primary");
  const quick=button("快速收藏",()=>{if(pending)save({...pending,favorite:true},false);});
- const cancel=button("取消",resetSelection);bar.append(add,quick,cancel);
- const toast=el("div","dw2m-toast");toast.hidden=true;toast.setAttribute("role","status");root.append(launcher,overlay,bar,toast);d.body.append(root);
+ const cardButton=button("书摘图",()=>{if(pending)openCard({...pending});});
+ const pointButton=button("设为开头",choosePoint);
+ const cancel=button("取消",resetSelection);bar.append(add,quick,cardButton,pointButton,cancel);
+ const toast=el("div","dw2m-toast");toast.hidden=true;toast.setAttribute("role","status");root.append(launcher,overlay,bar,toast);d.body.append(root);launcher.hidden=!prefs.launcher;
  function tip(s){toast.textContent=s;toast.hidden=false;notice.textContent=s;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,2600);}
  function read(){try{rows=C.decode(w.localStorage.getItem(C.KEY));readError="";return true;}catch{readError="无法读取本地数据，已暂停写入以保护原记录。";return false;}}
  function change(fn){try{const next=fn(C.decode(w.localStorage.getItem(C.KEY)));w.localStorage.setItem(C.KEY,C.encode(next));rows=next;readError="";schedule();return true;}catch(err){tip("未保存："+err.message);return false;}}
@@ -59,29 +79,29 @@ const runtime = function runtime(C){
   const all=d.createRange();all.selectNodeContents(b);const text=all.toString(),pre=d.createRange();pre.selectNodeContents(b);pre.setEnd(r.startContainer,r.startOffset);
   const raw=r.toString(),quote=raw.trim(),start=pre.toString().length+raw.length-raw.trimStart().length;
   if(!quote||quote.length>C.MAX||text.slice(start,start+quote.length)!==quote)return null;
-  return C.validate({...i,id:C.uid(),floor:Number(n),hash:C.hash(text),start,end:start+quote.length,text:quote,note:"",color:"gold",favorite:false,created:Date.now()});
+  return C.validate({...i,id:C.uid(),floor:Number(n),hash:C.hash(text),start,end:start+quote.length,text:quote,note:"",color:prefs.color,favorite:false,created:Date.now()});
  }
- function inspectSelection(){if(whole||!overlay.hidden)return;try{const s=w.getSelection();if(!s||s.isCollapsed||s.rangeCount!==1){return;}const r=s.getRangeAt(0),b=textBody(r.startContainer);pending=b?capture(b,r):null;}catch{pending=null;}bar.hidden=!pending;add.hidden=false;quick.hidden=false;cancel.textContent="取消";}
+ function inspectSelection(){if(whole||!overlay.hidden)return;try{const s=w.getSelection();if(!s||s.isCollapsed||s.rangeCount!==1){return;}const r=s.getRangeAt(0),b=textBody(r.startContainer);pending=b?capture(b,r):null;}catch{pending=null;}bar.hidden=!pending;add.hidden=false;quick.hidden=false;cardButton.hidden=false;pointButton.hidden=!prefs.twoPoint;pointButton.textContent=firstAnchor?"设为结尾":"设为开头";cancel.textContent="取消";}
  function queue(){clearTimeout(selectionTimer);selectionTimer=setTimeout(inspectSelection,90);}
- function resetSelection(){pending=null;whole=false;bar.hidden=true;root.classList.remove("dw2m-picking");try{w.getSelection()?.removeAllRanges();}catch{}}
+ function resetSelection(){pending=null;firstAnchor=null;whole=false;bar.hidden=true;root.classList.remove("dw2m-picking");try{w.getSelection()?.removeAllRanges();}catch{}}
  function show(){if(overlay.hidden){previousFocus=d.activeElement;overlay.hidden=false;launcher.setAttribute("aria-expanded","true");}notice.textContent=readError;}
- function close(){overlay.hidden=true;launcher.setAttribute("aria-expanded","false");editing=false;main.replaceChildren();try{if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});}catch{}}
+ function close(){clearCard();overlay.hidden=true;launcher.setAttribute("aria-expanded","false");editing=false;main.replaceChildren();try{if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});}catch{}}
  function openList(){resetSelection();read();editing=false;displayLimit=40;show();render();}
  function openFromControl(ev){ev?.preventDefault();ev?.stopPropagation();try{if(overlay.hidden)openList();}catch(err){console.error("[DW2 Marginalia] open failed",err);show();main.replaceChildren(el("div","dw2m-empty","手札打开失败："+String(err?.message||err)),button("重试",()=>{close();openFromControl();}));tip("打开失败，请截图反馈");}}
  let menuEntry=null,settingsEntry=null;
- function installEntries(){const menu=d.getElementById("extensionsMenu");if(menu&&!menuEntry?.isConnected){menuEntry=el("div","list-group-item flex-container flexGap5 interactable");menuEntry.id="dw2m-menu-open";menuEntry.tabIndex=0;menuEntry.setAttribute("role","button");const icon=el("i","fa-solid fa-book-open");icon.setAttribute("aria-hidden","true");menuEntry.append(icon,el("span","","Marginalia · 页间拾语"));on(menuEntry,"click",openFromControl);on(menuEntry,"keydown",ev=>{if(ev.key==="Enter"||ev.key===" ")openFromControl(ev);});menu.append(menuEntry);}const host=d.getElementById("extensions_settings2")||d.getElementById("extensions_settings");if(host&&!settingsEntry?.isConnected){settingsEntry=el("div");settingsEntry.id="dw2m-settings";const title=el("div","","DW2 · Marginalia v0.1.1");const b=el("button","menu_button","打开页间拾语");b.type="button";on(b,"click",openFromControl);settingsEntry.append(title,b);host.append(settingsEntry);}}
- function openEditor(r,existing){resetSelection();editing=true;show();main.replaceChildren();const title=el("div","dw2m-row");title.append(button("‹ 手札",()=>{editing=false;render();}),el("span","dw2m-meta",r.character+" · 楼层 "+r.floor));main.append(title,el("div","dw2m-quote",r.text),el("div","dw2m-meta","我的批注"));
+ function installEntries(){const menu=d.getElementById("extensionsMenu");if(menu&&!menuEntry?.isConnected){menuEntry=el("div","list-group-item flex-container flexGap5 interactable");menuEntry.id="dw2m-menu-open";menuEntry.tabIndex=0;menuEntry.setAttribute("role","button");const icon=el("i","fa-solid fa-book-open");icon.setAttribute("aria-hidden","true");menuEntry.append(icon,el("span","","Marginalia · 页间拾语"));on(menuEntry,"click",openFromControl);on(menuEntry,"keydown",ev=>{if(ev.key==="Enter"||ev.key===" ")openFromControl(ev);});menu.append(menuEntry);}const host=d.getElementById("extensions_settings2")||d.getElementById("extensions_settings");if(host&&!settingsEntry?.isConnected){settingsEntry=el("div");settingsEntry.id="dw2m-settings";const title=el("div","","DW2 · Marginalia v0.2.0");const b=el("button","menu_button","打开页间拾语");b.type="button";on(b,"click",openFromControl);settingsEntry.append(title,b);host.append(settingsEntry);}}
+ function openEditor(r,existing){clearCard();resetSelection();editing=true;show();main.replaceChildren();const title=el("div","dw2m-row");title.append(button("‹ 手札",()=>{editing=false;render();}),el("span","dw2m-meta",r.character+" · 楼层 "+r.floor));main.append(title,el("div","dw2m-quote",r.text),el("div","dw2m-meta","我的批注"));
   const note=el("textarea","dw2m-field");note.value=r.note;note.maxLength=C.MAX;note.placeholder="记下这一刻的感想…";on(note,"input",()=>r.note=note.value);main.append(note);
   const colors=el("div","dw2m-row");for(const col of C.colors){const x=button({gold:"香槟",rose:"雾粉",sage:"灰绿"}[col],()=>{r.color=col;for(const n of $$("[data-color]",colors))n.setAttribute("aria-pressed",String(n.dataset.color===col));});x.dataset.color=col;x.setAttribute("aria-pressed",String(r.color===col));colors.append(x);}
-  const fav=button(r.favorite?"★ 已收藏":"☆ 收藏",()=>{r.favorite=!r.favorite;fav.textContent=r.favorite?"★ 已收藏":"☆ 收藏";});colors.append(fav);main.append(colors,button("保存书摘",()=>save(r,existing),"dw2m-primary dw2m-wide"));
+  const fav=button(r.favorite?"★ 已收藏":"☆ 收藏",()=>{r.favorite=!r.favorite;fav.textContent=r.favorite?"★ 已收藏":"☆ 收藏";});colors.append(fav);main.append(colors,button("保存书摘",()=>save(r,existing),"dw2m-primary dw2m-wide"),button("制作书摘图片",()=>openCard({...r}),"dw2m-wide"));
  }
  function findRange(r){if(identity()?.scope!==r.scope)return null;const b=$("#chat .mes[mesid='"+r.floor+"'] .mes_text");if(!b)return null;const f=d.createRange();f.selectNodeContents(b);const p=C.offsets(r,f.toString());if(!p)return null;const walker=d.createTreeWalker(b,NodeFilter.SHOW_TEXT);let n,off=0,a=null,z=null;while((n=walker.nextNode())){const end=off+n.length;if(!a&&p[0]<end)a=[n,p[0]-off];if(p[1]<=end){z=[n,p[1]-off];break;}off=end;}if(!a||!z)return null;const r2=d.createRange();r2.setStart(...a);r2.setEnd(...z);return clean(b,r2)&&r2.toString()===r.text?r2:null;}
  function save(r,existing){if(!existing&&identity()?.scope!==r.scope){tip("聊天已切换，请重新选取");return;}if(!existing&&!findRange(r)){tip("原文已变化或已卸载，请重新选取");return;}let dup=false;if(change(old=>{const x=C.validate(r);if(existing){if(!old.some(y=>y.id===x.id))throw Error("记录不存在");return old.map(y=>y.id===x.id?x:y);}dup=old.some(y=>C.anchor(y)===C.anchor(x));return C.merge(old,[x]);})){resetSelection();tip(dup?"这段已经摘录过了":"已保存到私人手札");if(!overlay.hidden){editing=false;render();}}}
- function startWhole(){close();resetSelection();whole=true;root.classList.add("dw2m-picking");bar.hidden=false;add.hidden=true;quick.hidden=true;cancel.textContent="取消整条摘录";tip("点一下聊天正文，摘录整条消息");}
+ function startWhole(){close();resetSelection();whole=true;root.classList.add("dw2m-picking");bar.hidden=false;add.hidden=true;quick.hidden=true;cardButton.hidden=true;pointButton.hidden=true;cancel.textContent="取消整条摘录";tip("点一下聊天正文，摘录整条消息");}
  function wholeClick(ev){if(!whole)return;const b=textBody(ev.target);if(!b||ev.target.closest?.("button,a,input,textarea,iframe,summary,[contenteditable=true]"))return;ev.preventDefault();ev.stopImmediatePropagation();try{const r=d.createRange();r.selectNodeContents(b);const q=capture(b,r);if(q){openEditor(q,false);}else tip("含交互组件或过长，请尝试局部选取");}catch{tip("无法识别这条消息");}}
  function jump(r){if(identity()?.scope!==r.scope){tip("请先打开对应角色的原聊天存档");return;}const range=findRange(r);if(!range){tip("原楼层未加载或内容已变化，请手动查找");return;}const m=textBody(range.startContainer)?.closest(".mes");close();m?.scrollIntoView({block:"center",behavior:"auto"});tip("已定位原文");}
  function exportBackup(){try{const raw=w.localStorage.getItem(C.KEY);if(raw===null){tip("暂无书摘");return;}const blob=new Blob([raw],{type:"application/json"}),url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="DW2-Marginalia-"+new Date().toISOString().slice(0,10)+".json";root.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);tip("已请求导出，请检查下载结果");}catch{tip("导出失败");}}
- function render(){main.replaceChildren();notice.textContent=readError;
+ function render(){clearCard();main.replaceChildren();notice.textContent=readError;
   const stats=el("div","dw2m-stats");for(const [n,t] of [[rows.length,"书摘"],[rows.filter(x=>x.note).length,"批注"],[new Set(rows.map(x=>x.character)).size,"角色"]]){const x=el("div");x.append(el("strong","",String(n)),el("small","",t));stats.append(x);}main.append(stats);
   if(!identity())main.append(el("div","dw2m-meta","尚未识别当前 TT 聊天；已保存的书摘仍可阅读。"));
   if(!highlighter)main.append(el("div","dw2m-meta","当前渲染模式仅启用书摘收藏，正文持续高亮暂不启用。"));
@@ -91,11 +111,11 @@ const runtime = function runtime(C){
   const list=el("div","dw2m-list"),foot=el("div","dw2m-row dw2m-footer"),file=el("input");file.type="file";file.accept=".json,application/json";file.hidden=true;
   function paint(){list.replaceChildren();const current=identity()?.scope,k=query.trim().toLowerCase();const found=rows.filter(x=>(!role||x.character===role)&&(filter!=="current"||x.scope===current)&&(filter!=="favorite"||x.favorite)&&(filter!=="notes"||x.note)&&(!k||[x.text,x.note,x.character,x.chat].join(" ").toLowerCase().includes(k))).sort((a,b)=>b.created-a.created);
    if(!found.length)list.append(el("div","dw2m-empty","还没有书摘。回到聊天，选中喜欢的文字，或使用整条摘录。"));
-   for(const r of found.slice(0,displayLimit)){const card=el("article","dw2m-card");card.dataset.color=r.color;const top=el("div","dw2m-cardhead");top.append(el("span","","EXCERPT / "+r.character),el("span","",new Date(r.created).toLocaleDateString()));card.append(top,el("div","dw2m-quote",r.text));if(r.note)card.append(el("div","dw2m-note",r.note));card.append(el("div","dw2m-meta",r.chat+" · 楼层 "+r.floor));const actions=el("div","dw2m-row");actions.append(button(r.favorite?"★":"☆",()=>{if(change(old=>old.map(x=>x.id===r.id?{...x,favorite:!x.favorite}:x)))paint();}),button("批注",()=>openEditor({...r},true)),button("原文",()=>jump(r)),button("删除",()=>{if(w.confirm("删除书摘？原聊天不会受影响。")&&change(old=>old.filter(x=>x.id!==r.id)))render();}));card.append(actions);list.append(card);}
+   for(const r of found.slice(0,displayLimit)){const card=el("article","dw2m-card");card.dataset.color=r.color;const top=el("div","dw2m-cardhead");top.append(el("span","","EXCERPT / "+r.character),el("span","",new Date(r.created).toLocaleDateString()));card.append(top,el("div","dw2m-quote",r.text));if(r.note)card.append(el("div","dw2m-note",r.note));card.append(el("div","dw2m-meta",r.chat+" · 楼层 "+r.floor));const actions=el("div","dw2m-row");actions.append(button(r.favorite?"★":"☆",()=>{if(change(old=>old.map(x=>x.id===r.id?{...x,favorite:!x.favorite}:x)))paint();}),button("批注",()=>openEditor({...r},true)),button("书摘图",()=>openCard({...r})),button("原文",()=>jump(r)),button("删除",()=>{if(w.confirm("删除书摘？原聊天不会受影响。")&&change(old=>old.filter(x=>x.id!==r.id)))render();}));card.append(actions);list.append(card);}
    if(found.length>displayLimit)list.append(button("显示更多",()=>{displayLimit+=40;paint();},"dw2m-wide"));
   }
   on(search,"input",()=>{query=search.value;displayLimit=40;paint();});on(select,"change",()=>{role=select.value;displayLimit=40;paint();});
-  foot.append(button("整条摘录",startWhole),button("导出备份",exportBackup),button("导入备份",()=>file.click()),file);
+  foot.append(button("整条摘录",startWhole),button("随机回顾",()=>{if(!rows.length){tip("还没有书摘");return;}openCard({...rows[Math.floor(Math.random()*rows.length)]});}),button("导出备份",exportBackup),button("导入备份",()=>file.click()),file);
   on(file,"change",async()=>{const f=file.files?.[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error("文件过大");const incoming=C.decode(await f.text());let added=0;if(change(old=>{const next=C.merge(old,incoming);added=next.length-old.length;return next;})){render();tip("已合并 "+added+" 条，原记录保留");}}catch(err){tip("导入失败："+err.message);}finally{file.value="";}});
   main.append(search,tabs,select,list,foot);paint();
  }
@@ -113,7 +133,116 @@ const runtime = function runtime(C){
  on(d,"keydown",ev=>{if(ev.key==="Escape"){if(!overlay.hidden)close();else resetSelection();}});
  on(w,"storage",ev=>{if(ev.key===C.KEY){read();schedule();if(!overlay.hidden&&!editing)render();}});
  const timer=setInterval(tick,800);read();tick();schedule();
- function dispose(){ac.abort();clearInterval(timer);clearTimeout(toastTimer);clearTimeout(selectionTimer);observer?.disconnect();if(frame)w.cancelAnimationFrame(frame);clearMarks();menuEntry?.remove();settingsEntry?.remove();root.remove();if(w[slot]===dispose)delete w[slot];}
+
+ function choosePoint(){
+  if(!pending||!prefs.twoPoint)return;
+  const r={...pending};
+  if(!firstAnchor){firstAnchor=r;pending=null;bar.hidden=true;try{w.getSelection()?.removeAllRanges();}catch{}tip("已记住开头，请选中同一楼层的结尾");return;}
+  const a=firstAnchor;
+  if(a.scope!==r.scope||a.floor!==r.floor||a.hash!==r.hash||r.end<=a.start){tip("请选择同一条未修改消息中、开头之后的文字");return;}
+  const b=$("#chat .mes[mesid='"+a.floor+"'] .mes_text");if(!b){tip("原文已卸载，请重新选择");resetSelection();return;}
+  const full=d.createRange();full.selectNodeContents(b);const t=full.toString();
+  const merged={...a,id:C.uid(),end:r.end,text:t.slice(a.start,r.end),created:Date.now()};
+  if(merged.text.length>C.MAX){tip("选区太长，请缩短范围");return;}
+  if(!findRange(merged)){tip("选区包含不支持的交互组件或原文已变化");return;}
+  pending=merged;firstAnchor=null;try{w.getSelection()?.removeAllRanges();}catch{}bar.hidden=false;pointButton.textContent="设为开头";tip("两点选取完成，可摘录或制作书摘图");
+ }
+ function backToList(){editing=false;render();}
+ function groupTitle(s){return el("div","dw2m-setting-title",s);}
+ function field(label,input){const wrap=el("label","dw2m-setting");wrap.append(el("span","dw2m-setting-label",label),input);return wrap;}
+ function choose(label,values,value,onChange){
+  const s=el("select","dw2m-field");for(const [v,name] of values){const o=el("option","",name);o.value=v;s.append(o);}s.value=String(value);on(s,"change",()=>onChange(s.value));return field(label,s);
+ }
+ function textField(label,value,onChange,type="text",max=80){const x=el("input","dw2m-field");x.type=type;x.value=value;x.maxLength=max;on(x,"input",()=>onChange(x.value));return field(label,x);}
+ function toggle(label,value,onChange){const x=el("input","dw2m-toggle");x.type="checkbox";x.checked=value;on(x,"change",()=>onChange(x.checked));return field(label,x);}
+ function slider(label,value,min,max,step,onChange){const x=el("input","dw2m-range");x.type="range";x.min=min;x.max=max;x.step=step;x.value=value;const showValue=el("span","dw2m-range-value",String(value));const wrap=el("div","dw2m-setting");const h=el("div","dw2m-setting-row");h.append(el("span","dw2m-setting-label",label),showValue);wrap.append(h,x);on(x,"input",()=>{showValue.textContent=x.value;onChange(Number(x.value));});return wrap;}
+ function optionFields(container,s,refresh){
+  const set=(k,v)=>{s[k]=v;refresh();};
+  container.append(choose("卡片版式",Object.entries(CE.themes).map(([k,v])=>[k,v.name]),s.theme,v=>{s.theme=v;s.bg="";s.fg="";refresh();}),
+   choose("字体",[["serif","宋体 / Serif"],["sans","系统黑体"],["kai","楷体"]],s.font,v=>set("font",v)),
+   slider("正文字号",s.size,13,30,1,v=>set("size",v)),
+   slider("行距",s.leading,1.35,2.3,.05,v=>set("leading",v)),
+   slider("字距",s.tracking,0,3,.25,v=>set("tracking",v)),
+   slider("卡片宽度",s.width,320,720,10,v=>set("width",v)),
+   choose("导出倍率",[[2,"2×"],[3,"3× 推荐"],[4,"4×"],[5,"5×"]],s.scale,v=>set("scale",Number(v))),
+   toggle("显示私人批注",s.note,v=>set("note",v)),
+   toggle("显示出处",s.source,v=>set("source",v)),
+   textField("水印（留空即隐藏）",s.watermark,v=>set("watermark",v)));
+  const cs=CE.colors(s),colorControls=el("div","dw2m-card-colors");
+  for(const [k,label] of [["bg","背景"],["fg","字色"]]){const x=el("input","dw2m-color");x.type="color";x.value=cs[k];on(x,"input",()=>set(k,x.value));colorControls.append(field(label,x));}
+  colorControls.append(button("恢复版式配色",()=>{s.bg="";s.fg="";const c=CE.colors(s);const xs=colorControls.querySelectorAll("input");xs[0].value=c.bg;xs[1].value=c.fg;refresh();}));
+  container.append(colorControls);
+ }
+ function openSettings(){
+  clearCard();resetSelection();editing=true;show();main.replaceChildren();
+  const draft={...prefs};main.append(button("‹ 返回手札",backToList),groupTitle("阅读与划线"),
+   toggle("启用两点选取",draft.twoPoint,v=>draft.twoPoint=v),choose("默认标记颜色",[["gold","香槟"],["rose","雾粉"],["sage","灰绿"]],draft.color,v=>draft.color=v),
+   toggle("显示引号悬浮入口",draft.launcher,v=>draft.launcher=v),el("div","dw2m-meta","关闭悬浮入口后，仍可从 TT 扩展菜单或扩展设置打开手札。"),
+   groupTitle("书摘卡片默认设置"));
+  const options=el("div","dw2m-options");optionFields(options,draft,()=>{});main.append(options,groupTitle("数据与隐私"),el("div","dw2m-meta","书摘与设置均保存在当前设备。本版不请求外部图片、字体或第三方服务。书摘 JSON 备份不包含此页设置。"),
+   button("导出书摘备份",exportBackup),button("保存设置",()=>{if(savePrefs(draft))backToList();},"dw2m-primary dw2m-wide"),
+   button("恢复默认设置",()=>{if(w.confirm("恢复默认设置？不会删除已有书摘。")&&savePrefs(CE.defaults))openSettings();}));
+ }
+ function openCard(record){
+  clearCard();resetSelection();editing=true;show();main.replaceChildren();
+  const s={...prefs}, data={quote:record.text||"",note:record.note||"",author:record.character||"",book:record.chat||"",chapter:"CHAPTER "+String(record.floor??0).padStart(3,"0")};
+  let page=0,pages=1,gen=0,timer=0,blob=null,url=null,disposed=false;
+  main.append(button("‹ 返回手札",backToList),groupTitle("书摘工作室"));
+  const preview=el("div","dw2m-image-preview"),img=el("img","dw2m-card-image");img.alt="书摘图片预览，支持长按保存（视客户端而定）";img.draggable=false;img.hidden=true;
+  const info=el("div","dw2m-meta","正在准备预览…");preview.append(img,info);
+  const pager=el("div","dw2m-card-pager"),count=el("span","dw2m-meta","");
+  const prev=button("‹ 上一页",()=>{if(page>0){page--;refreshNow();}}),next=button("下一页 ›",()=>{if(page+1<pages){page++;refreshNow();}});pager.append(prev,count,next);
+  const download=button("保存 PNG",()=>{if(!blob||!url){tip("请先等待预览完成");return;}try{const a=el("a");a.href=url;a.download="DW2-Marginalia-"+(page+1)+".png";root.append(a);a.click();a.remove();tip("已请求保存；若无反应，请长按预览图或使用系统分享");}catch{tip("下载不可用，请尝试长按预览图");}},"dw2m-primary");
+  const share=button("系统分享",()=>{if(!blob)return;try{const f=new File([blob],"DW2-Marginalia-"+(page+1)+".png",{type:"image/png"});if(!w.navigator.canShare?.({files:[f]})){tip("当前客户端不支持图片分享，请尝试下载或长按");return;}w.navigator.share({files:[f]}).catch(err=>{if(err.name!=="AbortError")tip("分享未完成，请尝试其他保存方式");});}catch{tip("当前客户端不支持图片分享");}});
+  download.disabled=true;share.disabled=true;const actions=el("div","dw2m-row dw2m-card-actions");actions.append(download,share);
+  main.append(preview,pager,actions,el("div","dw2m-meta","预览即最终 PNG。长文自动分页，逐页保存；iOS 相册保存取决于 TT 的系统能力。"));
+  const edits=el("details","dw2m-disclosure");edits.open=true;edits.append(el("summary","","编辑正文与出处"));
+  function area(label,key){const t=el("textarea","dw2m-field");t.value=data[key];t.maxLength=C.MAX;on(t,"input",()=>{data[key]=t.value;queueCard();});return field(label,t);}
+  edits.append(area("摘录正文","quote"),area("私人批注","note"),textField("作者 / 角色",data.author,v=>{data.author=v;queueCard();}),textField("书名 / 存档",data.book,v=>{data.book=v;queueCard();}),textField("章节",data.chapter,v=>{data.chapter=v;queueCard();}));
+  const styles=el("details","dw2m-disclosure");styles.append(el("summary","","版式与排版"));optionFields(styles,s,()=>queueCard());
+  main.append(edits,styles,button("将当前排版保存为默认",()=>savePrefs(s),"dw2m-wide"),el("div","dw2m-meta","图片工作室只修改本次导出内容，不会覆盖原聊天或已收藏的书摘。"));
+  function clearImage(){blob=null;download.disabled=true;share.disabled=true;img.hidden=true;img.removeAttribute("src");if(url){URL.revokeObjectURL(url);url=null;}}
+  function queueCard(){if(disposed)return;clearTimeout(timer);gen++;page=0;clearImage();info.textContent="正在更新预览…";timer=setTimeout(refreshNow,180);}
+  function refreshNow(){
+   if(disposed)return;clearTimeout(timer);const token=++gen;clearImage();info.textContent="正在生成本地图像…";
+   const canvas=el("canvas");
+   try{
+    const conf=CE.normalize(s),col=CE.colors(conf),width=conf.width,scale=conf.scale,ctx=canvas.getContext("2d");
+    if(!ctx)throw Error("当前 WebView 不支持 Canvas");
+    if(!data.quote.trim())throw Error("请输入书摘正文");
+    const margin=Math.round(width*.085),inner=width-margin*2;
+    const maxH=Math.floor(Math.min(1500,4096/scale,11000000/(width*scale*scale)));
+    const headerH=100,footerH=conf.source?116:66,capacity=maxH-headerH-footerH;
+    const items=[];
+    const fontFor=(size)=>size+"px "+CE.fonts[conf.font];
+    const measure=(str,tracking)=>tracking?CE.glyphs(str).reduce((a,g,i)=>a+ctx.measureText(g).width+(i?tracking:0),0):ctx.measureText(str).width;
+    function pushLines(txt,kind,size){ctx.font=fontFor(size);for(const line of CE.wrap(txt,inner,q=>measure(q,conf.tracking))){items.push({line,kind,size,height:Math.ceil(size*conf.leading)});}}
+    pushLines(data.quote,"quote",conf.size);
+    if(conf.note&&data.note.trim()){items.push({line:"",kind:"gap",size:12,height:18},{line:"NOTE / 我的批注",kind:"label",size:11,height:26});pushLines(data.note,"note",Math.max(12,conf.size-3));}
+    const list=CE.paginate(items,capacity);pages=list.length;page=Math.max(0,Math.min(page,pages-1));const lines=list[page];
+    const height=Math.ceil(headerH+footerH+lines.reduce((a,x)=>a+x.height,0));
+    canvas.width=width*scale;canvas.height=height*scale;ctx.setTransform(scale,0,0,scale,0,0);ctx.fillStyle=col.bg;ctx.fillRect(0,0,width,height);
+    ctx.textBaseline="top";ctx.textAlign="left";
+    function rule(y){ctx.strokeStyle=col.accent;ctx.globalAlpha=.55;ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(margin,y);ctx.lineTo(width-margin,y);ctx.stroke();ctx.globalAlpha=1;}
+    function lineText(text,x,y,limit,size,color){ctx.font=size+'px -apple-system,"PingFang SC",sans-serif';ctx.fillStyle=color;let t=String(text||"");if(ctx.measureText(t).width>limit){const g=CE.glyphs(t);while(g.length&&ctx.measureText(g.join("")+"…").width>limit)g.pop();t=g.join("")+"…";}ctx.fillText(t,x,y);}
+    function textLine(item,y){ctx.font=fontFor(item.size);ctx.fillStyle=item.kind==="label"?col.accent:col.fg;ctx.globalAlpha=item.kind==="note"?.83:1;const track=item.kind==="label"?0:conf.tracking;if(track){let x=margin;for(const g of CE.glyphs(item.line)){ctx.fillText(g,x,y);x+=ctx.measureText(g).width+track;}}else ctx.fillText(item.line,margin,y);ctx.globalAlpha=1;}
+    if(conf.theme==="shijian"){ctx.strokeStyle=col.accent;ctx.globalAlpha=.35;ctx.strokeRect(12,12,width-24,height-24);ctx.globalAlpha=1;}
+    if(conf.theme==="yuehen"){ctx.strokeStyle=col.accent;ctx.globalAlpha=.45;ctx.beginPath();ctx.arc(width-margin-13,38,14,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
+    lineText(conf.theme==="london"?"MARGINALIA.":conf.theme==="shijian"?"诗笺 · LETTERS ON PAPER":"月痕 · TRACES OF MOON",margin,26,inner-32,18,col.fg);
+    lineText("PRIVATE COLLECTION / "+String(page+1).padStart(2,"0"),margin,52,inner,10,col.accent);rule(76);
+    let y=headerH;for(const item of lines){if(item.kind!=="gap")textLine(item,y);y+=item.height;}
+    rule(y+17);let foot=y+30;
+    if(conf.source){lineText(data.author,margin,foot,inner,14,col.fg);foot+=23;lineText([data.book,data.chapter].filter(Boolean).join(" · "),margin,foot,inner,11,col.accent);foot+=24;}
+    lineText(conf.watermark,margin,foot,inner-46,9,col.accent);ctx.font='9px -apple-system,sans-serif';ctx.fillStyle=col.accent;ctx.textAlign="right";ctx.fillText((page+1)+"/"+pages,width-margin,foot);
+    count.textContent=(page+1)+" / "+pages;prev.disabled=page===0;next.disabled=page+1>=pages;
+    canvas.toBlob(b=>{canvas.width=1;canvas.height=1;if(disposed||token!==gen)return;if(!b||!b.size){info.textContent="PNG 生成失败，请降低倍率后重试";return;}blob=b;url=URL.createObjectURL(b);img.src=url;img.hidden=false;info.textContent=width*scale+" × "+height*scale+" px · "+(page+1)+"/"+pages+" 页";download.disabled=false;share.disabled=false;}, "image/png");
+   }catch(err){canvas.width=1;canvas.height=1;info.textContent="生成失败："+String(err?.message||err);count.textContent="";prev.disabled=true;next.disabled=true;}
+  }
+  cardDispose=()=>{disposed=true;gen++;clearTimeout(timer);clearImage();};
+  refreshNow();
+ }
+
+ function dispose(){clearCard();ac.abort();clearInterval(timer);clearTimeout(toastTimer);clearTimeout(selectionTimer);observer?.disconnect();if(frame)w.cancelAnimationFrame(frame);clearMarks();menuEntry?.remove();settingsEntry?.remove();root.remove();if(w[slot]===dispose)delete w[slot];}
  w[slot]=dispose;return dispose;
 };
 let dispose = null;

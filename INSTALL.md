@@ -29,3 +29,8 @@ No DOM/WebKit integration tests have been run.
 
 ## v0.1.1 hotfix
 Raised the isolated root stacking layer, explicit hit targets and hidden state; removed forced focus on open; added native extensions menu and settings launchers plus visible error fallback. Existing storage key and record format unchanged. Public repositories can now be installed/updated by Git URL. iOS interaction requires device verification.
+
+## v0.2.0
+- Local PNG studio: original London, Shijian, Yuehen layouts; editable quote, note, source, colors, system fonts, font size, line/letter spacing, width, watermark, 2–5× scale. Actual bitmap preview, automatic pagination with per-image dimension and pixel limits. Download and supported native file share; long-press depends on WebView. No external libraries or network requests.
+- Same-message two-point selection; separate defaults/settings and random review. Existing note storage unchanged. Settings are local and separate from note JSON export. Card editing does not overwrite notes. Cross-message merges, custom template import, image assets, managed-mode persistent marks and complete iOS save verification are deferred.
+- Pure logic checks: 保留段落换行与空行；中文换行不丢字；超长文字分页；设置范围及非法值保护；开关持久化格式. Device testing remains required.

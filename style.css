@@ -47,3 +47,27 @@
 #dw2m-root .dw2m-dialog{visibility:visible!important;opacity:1!important;min-width:0!important}
 #dw2m-root .dw2m-overlay[hidden],#dw2m-root .dw2m-toolbar[hidden],#dw2m-root .dw2m-toast[hidden]{display:none!important;pointer-events:none!important}
 #dw2m-settings{padding:8px 0}#dw2m-settings .menu_button{margin-top:5px}
+
+/* v0.2.0 · local card studio and reader controls */
+#dw2m-root .dw2m-head-tools{display:flex;align-items:center;gap:5px}
+#dw2m-root .dw2m-toolbar{flex-wrap:wrap;justify-content:center;max-width:min(440px,calc(100% - 20px));width:max-content}
+#dw2m-root .dw2m-setting-title{font-size:12px;letter-spacing:.08em;color:var(--dw2m-accent);padding:7px 0;border-bottom:1px solid var(--dw2m-line)}
+#dw2m-root .dw2m-setting{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:7px;padding:7px 0;font-size:12px;color:var(--dw2m-fg)}
+#dw2m-root .dw2m-setting-label{flex:1;min-width:0}
+#dw2m-root .dw2m-setting .dw2m-field{min-width:0;flex:1 1 100%}
+#dw2m-root .dw2m-setting-row{display:flex;justify-content:space-between;align-items:center;width:100%}
+#dw2m-root .dw2m-range-value{font-size:11px;color:var(--dw2m-accent)}
+#dw2m-root .dw2m-range{width:100%!important;accent-color:#b8a398;margin:3px 0!important}
+#dw2m-root .dw2m-toggle{accent-color:#b8a398;width:17px;height:17px;flex:none}
+#dw2m-root .dw2m-color{appearance:auto!important;width:42px!important;height:26px!important;padding:0!important;border:1px solid var(--dw2m-line)!important;background:transparent!important}
+#dw2m-root .dw2m-card-colors{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#dw2m-root .dw2m-card-colors>button{grid-column:1/-1}
+#dw2m-root .dw2m-image-preview{display:grid;gap:8px;justify-items:center;min-width:0;padding:10px;background:#0003;border-radius:9px}
+#dw2m-root .dw2m-card-image{display:block;max-width:100%!important;width:auto!important;height:auto!important;max-height:none!important;object-fit:contain;box-shadow:0 4px 20px #0004;pointer-events:auto!important;-webkit-touch-callout:default!important;user-select:auto!important;-webkit-user-select:auto!important}
+#dw2m-root .dw2m-card-image[hidden]{display:none!important}
+#dw2m-root .dw2m-card-pager{display:flex;justify-content:space-between;align-items:center;gap:5px}
+#dw2m-root .dw2m-card-actions{justify-content:center}
+#dw2m-root .dw2m-btn:disabled{opacity:.4!important;cursor:default}
+#dw2m-root .dw2m-disclosure{padding:10px 12px;border:1px solid var(--dw2m-line);border-radius:8px;min-width:0}
+#dw2m-root .dw2m-disclosure summary{cursor:pointer;color:var(--dw2m-accent);font-size:12px}
+#dw2m-root .dw2m-disclosure[open] summary{margin-bottom:8px}
