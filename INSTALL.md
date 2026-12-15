@@ -75,3 +75,6 @@ Independent date/book/chapter/watermark controls, scoped source overrides, quote
 
 ## v0.3.3
 Custom local avatar option (256px square), preview/free-layout image replacement through image tap or source drawer with ask/session/persistent mode. Original semantic italic and strike ranges captured for new excerpts; recover for older excerpts when exact source is still mounted. Horizontal cards preserve these formats when enabled; vertical text and manually edited body use plain text. Settings and images are local; existing excerpt JSON does not include template/setting backups. iOS integration and image-picker gesture remain unverified.
+
+## v0.4.0 — Éditorial
+Four fixed settings tabs, collapsible live typography/colour sample (not an exact template renderer), responsive desktop split layout, fixed save bar, compact avatar/source controls, visual template/colour gallery, local font and template management, day/night/system UI appearance, journal dashboard with real counts and inline 84-day activity, preserved subtitle. Existing settings, backups, image generation and selection logic remain. Custom colour controls remain background/foreground only. No new network dependencies. iOS integration not tested.
