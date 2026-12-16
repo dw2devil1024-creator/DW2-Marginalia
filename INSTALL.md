@@ -102,3 +102,6 @@ Compact 42 CSS-pixel selection toolbar, single row with a right-arrow secondary 
 
 ## v0.4.8
 Add create/edit CSS template (name + CSS or single-template JSON), rename imported layout without changing identity, TXT/BOM support, legacy layout padding/gap/source/date conversion, selected paragraph and inline styles, custom CSS cascade and date/placeholder structure alignment. External resources remain blocked; no claim of full upstream layout parity (advanced crop/frame/floating components/fonts remain partial). Existing templates and database retained. iOS integration unverified.
+
+## v0.4.9 — CSS card compatibility
+Match upstream CSS-template paragraph trimming and blank-line removal while maintaining rich-text offsets; restore paper color behind transparent custom cards in preview and export, disable extra quote punctuation in imported CSS thought cards, align custom avatar placeholders and default overflow behavior. Studio size drawer offers an explicit upstream-default typography shortcut (440px, 19px, 2.05, .76px tracking); no automatic change of existing settings or template contents. Tested user sample CSS in an isolated Chromium fixture for transparent background, drop-cap target and vertical title; actual TT iOS preview and PNG export still need device verification. Complex free-layout JSON and html2canvas limitations are unchanged.
