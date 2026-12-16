@@ -111,3 +111,6 @@ Appearance panel size slider (75–100%, step 5) with immediate width/height pre
 
 ## v0.4.11
 Dedicated fifth settings tab (面板) beside Data, grouping appearance, window size, journal cover and floating launcher controls. Data retains template library, backup and privacy; Content retains reading and highlight controls. Five equal navigation columns. Existing preference keys, storage and save behavior unchanged. iOS visual verification pending.
+
+## v0.4.12
+Separate TT theme palette, system dark/light, and fixed day/night modes. TT mode derives opaque accessible colors from TT root variables, not theme-name guesses; existing auto preference becomes TT palette sync. Follow-TT text samples actual assistant prose and shares accessible matching font faces with isolated HTML preview/export, resolving relative font URLs. Existing Google Fonts/ZeoSeven font stylesheets can be reused in this explicitly selected font mode; other remote hosts and arbitrary theme CSS remain blocked. CSS templates may specify their own font. Unsupported or inaccessible custom fonts may still fall back. iOS WebKit integration unverified.
