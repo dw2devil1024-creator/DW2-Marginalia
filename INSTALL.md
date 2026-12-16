@@ -105,3 +105,6 @@ Add create/edit CSS template (name + CSS or single-template JSON), rename import
 
 ## v0.4.9 — CSS card compatibility
 Match upstream CSS-template paragraph trimming and blank-line removal while maintaining rich-text offsets; restore paper color behind transparent custom cards in preview and export, disable extra quote punctuation in imported CSS thought cards, align custom avatar placeholders and default overflow behavior. Studio size drawer offers an explicit upstream-default typography shortcut (440px, 19px, 2.05, .76px tracking); no automatic change of existing settings or template contents. Tested user sample CSS in an isolated Chromium fixture for transparent background, drop-cap target and vertical title; actual TT iOS preview and PNG export still need device verification. Complex free-layout JSON and html2canvas limitations are unchanged.
+
+## v0.4.10
+Appearance panel size slider (75–100%, step 5) with immediate width/height preview, reset to original size and normal settings save flow. Applies to journal/settings only; 100% removes the new overrides. Minimum usable dimensions are viewport-clamped, narrow panels reflow the six actions and settings workspace. Does not scale typography or alter image export, selection toolbar or launcher. iOS layout still needs device verification.

@@ -387,3 +387,35 @@ body.dw2m-highlight-a ::highlight(dw2m-sage-a),body.dw2m-highlight-b ::highlight
 #dw2m-root .dw2m-template-result{white-space:pre-wrap;overflow-wrap:anywhere}
 #dw2m-root .dw2m-template-list .dw2m-row{flex-wrap:wrap!important;gap:5px!important}
 #dw2m-root .dw2m-template-list .dw2m-row>.dw2m-btn{min-height:28px!important;font-size:11px!important;padding:4px 6px!important}
+
+/* v0.4.10 — live panel dimensions, independent of card/export typography */
+#dw2m-root[data-panel-compact=true].dw2m-journal-mode #dw2m-dialog.dw2m-dialog,
+#dw2m-root[data-panel-compact=true].dw2m-editorial-mode #dw2m-dialog.dw2m-dialog {
+  align-self:center!important;justify-self:center!important;
+  max-width:100%!important;min-width:0!important;min-height:0!important;
+  flex:none!important;container-type:inline-size;
+}
+#dw2m-root[data-panel-compact=true].dw2m-journal-mode #dw2m-dialog.dw2m-dialog {
+  width:min(100%,max(300px,min(var(--dw2m-panel-journal-width),var(--dw2m-panel-percent))))!important;
+  max-height:min(100%,max(360px,var(--dw2m-panel-percent)))!important;
+  height:auto!important;
+}
+#dw2m-root[data-panel-compact=true].dw2m-editorial-mode #dw2m-dialog.dw2m-dialog {
+  width:min(100%,max(300px,min(var(--dw2m-panel-settings-width),var(--dw2m-panel-percent))))!important;
+  height:min(100%,max(360px,min(var(--dw2m-panel-settings-height),var(--dw2m-panel-percent))))!important;
+  max-height:100%!important;
+}
+#dw2m-root[data-panel-compact=true].dw2m-journal-mode .dw2m-main{flex:0 1 auto!important;min-height:0!important;overflow:auto!important}
+#dw2m-root .dw2m-panel-size-setting{min-width:0}
+#dw2m-root .dw2m-panel-size-setting .dw2m-range{width:100%!important;max-width:100%!important}
+#dw2m-root .dw2m-panel-reset{align-self:flex-start;font-size:11px!important;min-height:30px!important}
+@container(max-width:650px){
+ #dw2m-root[data-panel-compact=true] .dw2m-ed-workspace{display:flex!important;flex-direction:column!important}
+ #dw2m-root[data-panel-compact=true].dw2m-editorial-mode .dw2m-ed-side{position:relative!important;top:auto!important}
+}
+@container(max-width:359px){
+ #dw2m-root[data-panel-compact=true] .dw2m-ed-six-actions{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ #dw2m-root[data-panel-compact=true] .dw2m-ed-home-actions>.dw2m-btn{padding-inline:3px!important;gap:3px!important;font-size:10px!important}
+ #dw2m-root[data-panel-compact=true] .dw2m-ed-avatar>.dw2m-btn{min-width:0!important;padding-inline:1px!important;font-size:10px!important}
+ #dw2m-root[data-panel-compact=true] .dw2m-head{padding-inline:12px!important}
+}
