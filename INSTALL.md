@@ -108,3 +108,6 @@ Match upstream CSS-template paragraph trimming and blank-line removal while main
 
 ## v0.4.10
 Appearance panel size slider (75–100%, step 5) with immediate width/height preview, reset to original size and normal settings save flow. Applies to journal/settings only; 100% removes the new overrides. Minimum usable dimensions are viewport-clamped, narrow panels reflow the six actions and settings workspace. Does not scale typography or alter image export, selection toolbar or launcher. iOS layout still needs device verification.
+
+## v0.4.11
+Dedicated fifth settings tab (面板) beside Data, grouping appearance, window size, journal cover and floating launcher controls. Data retains template library, backup and privacy; Content retains reading and highlight controls. Five equal navigation columns. Existing preference keys, storage and save behavior unchanged. iOS visual verification pending.

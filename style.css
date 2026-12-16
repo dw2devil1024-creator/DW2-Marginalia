@@ -193,7 +193,7 @@ body.dw2m-highlight-a ::highlight(dw2m-sage-a),body.dw2m-highlight-b ::highlight
 #dw2m-root.dw2m-editorial-mode .dw2m-dialog{height:min(870px,100%);max-height:100%;width:min(740px,100%)}
 #dw2m-root.dw2m-editorial-mode .dw2m-head,#dw2m-root.dw2m-journal-mode .dw2m-head{padding:18px 18px 12px}
 #dw2m-root.dw2m-editorial-mode .dw2m-main{flex:1 1 0;min-height:0;overflow:auto!important;padding:12px 14px 18px;gap:0}
-#dw2m-root .dw2m-ed-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;flex:none;padding:0 14px 10px;border-bottom:1px solid var(--dw2m-line)}
+#dw2m-root .dw2m-ed-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;flex:none;padding:0 14px 10px;border-bottom:1px solid var(--dw2m-line)}
 #dw2m-root .dw2m-ed-nav>.dw2m-btn{display:flex!important;flex-direction:column;gap:4px;padding:8px 3px!important;font-size:12px!important;min-width:0;border-radius:10px}
 #dw2m-root .dw2m-ed-nav .dw2m-ed-icon{width:19px;height:19px;color:var(--dw2m-accent)}
 #dw2m-root .dw2m-ed-workspace,#dw2m-root .dw2m-ed-side,#dw2m-root .dw2m-ed-pages,#dw2m-root .dw2m-ed-page{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -419,3 +419,9 @@ body.dw2m-highlight-a ::highlight(dw2m-sage-a),body.dw2m-highlight-b ::highlight
  #dw2m-root[data-panel-compact=true] .dw2m-ed-avatar>.dw2m-btn{min-width:0!important;padding-inline:1px!important;font-size:10px!important}
  #dw2m-root[data-panel-compact=true] .dw2m-head{padding-inline:12px!important}
 }
+
+/* v0.4.11 — dedicated panel settings; five equal tabs */
+#dw2m-root.dw2m-editorial-mode .dw2m-ed-nav{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:5px!important}
+#dw2m-root.dw2m-editorial-mode .dw2m-ed-nav>.dw2m-btn{min-width:0!important;max-width:100%!important;padding-inline:2px!important;white-space:nowrap!important;overflow:hidden!important}
+@media(max-width:380px){#dw2m-root.dw2m-editorial-mode .dw2m-ed-nav{padding-inline:10px!important;gap:4px!important}}
+@container(max-width:359px){#dw2m-root.dw2m-editorial-mode .dw2m-ed-nav{padding-inline:10px!important;gap:4px!important}}
