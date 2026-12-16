@@ -99,3 +99,6 @@ Recover closed IndexedDB connections for templates and fonts. Coalesce concurren
 
 ## v0.4.7
 Compact 42 CSS-pixel selection toolbar, single row with a right-arrow secondary action page and back arrow. Explicit height constraints for container, row and buttons to resist TT theme stretching; no changed capture, mark or collection logic. Selection positioning prefers below the selected text, otherwise above or within the viewport. iOS visual verification pending.
+
+## v0.4.8
+Add create/edit CSS template (name + CSS or single-template JSON), rename imported layout without changing identity, TXT/BOM support, legacy layout padding/gap/source/date conversion, selected paragraph and inline styles, custom CSS cascade and date/placeholder structure alignment. External resources remain blocked; no claim of full upstream layout parity (advanced crop/frame/floating components/fonts remain partial). Existing templates and database retained. iOS integration unverified.
