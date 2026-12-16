@@ -6,7 +6,7 @@
   "js": "index.js",
   "css": "style.css",
   "author": "DW2",
-  "version": "0.4.20",
+  "version": "0.4.21",
   "homePage": "https://github.com/dw2devil1024-creator/DW2-Marginalia",
   "hooks": {
     "activate": "activate",
