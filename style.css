@@ -629,3 +629,14 @@ body>.dw2m-inline-note-popup .dw2m-inline-note-control-actions button{min-height
 #dw2m-settings .dw2m-settings-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;margin:11px 0 8px}
 #dw2m-settings .dw2m-settings-actions>.menu_button{box-sizing:border-box!important;display:flex!important;align-items:center;justify-content:center;width:100%!important;min-width:0!important;min-height:35px!important;margin:0!important;padding:7px 8px!important;border:1px solid color-mix(in srgb,currentColor 20%,transparent)!important;border-radius:4px!important;background:color-mix(in srgb,currentColor 5%,transparent)!important;box-shadow:none!important;color:inherit!important;font-family:inherit!important;font-size:12px!important;font-weight:400!important;line-height:1.35!important;text-align:center}
 #dw2m-settings .dw2m-settings-actions>.menu_button:disabled{opacity:.4!important;cursor:default!important}
+
+
+/* v0.4.29 · Android native selection menu coexistence.
+   Keep Marginalia's actions away from the WebView's native ActionMode bar. */
+#dw2m-root .dw2m-toolbar.dw2m-android-selection:not([hidden]){
+  -webkit-user-select:none!important;user-select:none!important;
+  -webkit-touch-callout:none!important;touch-action:manipulation!important;
+}
+#dw2m-root .dw2m-toolbar.dw2m-android-selection:not([hidden]) .dw2m-btn{
+  -webkit-user-select:none!important;user-select:none!important;
+}
