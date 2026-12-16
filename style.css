@@ -613,6 +613,7 @@ body>.dw2m-inline-note-popup .dw2m-inline-note-control-actions button{min-height
 /* v0.4.27 · DW2 native extension drawer family */
 #dw2m-settings .inline-drawer-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #dw2m-settings .dw2m-settings-title-group{display:flex;flex:1 1 auto;min-width:0;flex-direction:column;gap:1px}
+#dw2m-settings .dw2m-settings-title-group,#dw2m-settings .dw2m-settings-title-group>b,#dw2m-settings .dw2m-settings-byline{font-family:"Noto Serif SC","Songti SC","STSong","Source Han Serif SC","Noto Serif CJK SC",serif!important}
 #dw2m-settings .dw2m-settings-title-group>b{font-weight:600;line-height:1.45;color:inherit!important}
 #dw2m-settings .dw2m-settings-byline{color:inherit!important;font-size:10px!important;line-height:1.55;font-weight:400;letter-spacing:.04em;opacity:.55}
 #dw2m-settings .dw2m-module-switch{position:relative;display:flex!important;align-items:center;justify-content:space-between;gap:12px;min-height:36px;width:100%;box-sizing:border-box;cursor:pointer;margin:5px 0 0!important;padding:4px 0!important;color:inherit!important}

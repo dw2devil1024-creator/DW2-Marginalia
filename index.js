@@ -939,7 +939,7 @@ const runtime = function runtime(C){
  dispose.open=()=>openList();dispose.settings=()=>openSettings("panel");w[slot]=dispose;return dispose;
 };
 // The settings drawer is deliberately independent of the reading runtime.
-const MODULE_KEY="DW2_MARGINALIA_ENABLED_V1",MODULE_VERSION="0.4.27";
+const MODULE_KEY="DW2_MARGINALIA_ENABLED_V1",MODULE_VERSION="0.4.28";
 const SHELL_SLOT=Symbol.for("dw2.marginalia.settings");
 let dispose=null,settingsShell=null,activationEpoch=0;
 function moduleEnabled(){try{return window.localStorage.getItem(MODULE_KEY)!=="0";}catch{return true;}}
@@ -958,7 +958,7 @@ function mountModuleSettings(){
  const panel=el("div");panel.id="dw2m-settings";panel.dataset.dw2NoDock="true";
  const drawer=el("div","inline-drawer"),header=el("div","inline-drawer-toggle inline-drawer-header"),title=el("div","dw2m-settings-title-group"),icon=el("div","inline-drawer-icon fa-solid fa-circle-chevron-down down"),content=el("div","inline-drawer-content");
  content.id="dw2m-settings-content";content.style.display="none";header.tabIndex=0;header.setAttribute("role","button");header.setAttribute("aria-expanded","false");header.setAttribute("aria-controls",content.id);icon.setAttribute("aria-hidden","true");
- title.append(el("b","","DW2 · Marginalia"),el("span","dw2m-settings-byline","S.A. · DW2"));header.append(title,icon);
+ title.append(el("b","","✧ DW2 · Marginalia"),el("span","dw2m-settings-byline","S.A. · DW2"));header.append(title,icon);
  const switchLabel=el("label","dw2m-module-switch"),check=el("input"),track=el("span","dw2m-module-track");check.type="checkbox";check.setAttribute("aria-label","启用页间拾语");switchLabel.title="开启 / 关闭页间拾语";track.setAttribute("aria-hidden","true");switchLabel.append(el("span","dw2m-module-caption","启用页间拾语"),check,track);
  const status=el("small","dw2m-settings-status"),actions=el("div","dw2m-settings-actions"),open=el("button","menu_button","打开页间拾语"),settings=el("button","menu_button","面板设置"),guide=el("small","dw2m-settings-guide","书摘 · 划线 · 批注 · 私人手札。关闭功能不会删除记录、字体、模板或设置。");
  open.type=settings.type="button";actions.append(open,settings);content.append(status,switchLabel,actions,guide);drawer.append(header,content);panel.append(drawer);
