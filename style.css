@@ -576,3 +576,35 @@ body>.dw2m-inline-note-popup .dw2m-inline-note-head{
 body>.dw2m-inline-note-popup[data-dragging=true] .dw2m-inline-note-head{cursor:grabbing!important}
 body>.dw2m-inline-note-popup .dw2m-inline-note-item{flex-shrink:0!important}
 body>.dw2m-inline-note-popup .dw2m-inline-note-tools{touch-action:none!important}
+
+
+/* v0.4.24 · true proportional note typography and local live settings.
+   Do not scale the touch surface with a CSS transform: real layout sizes
+   are used for drag bounds and the existing native-scroll pin remains unchanged. */
+body>.dw2m-inline-note-popup{--note-scale:1}
+body>.dw2m-inline-note-popup:not([hidden]){padding:calc(13px * var(--note-scale)) calc(15px * var(--note-scale)) calc(15px * var(--note-scale))!important;border-radius:calc(23px * var(--note-scale))!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-head{gap:calc(5px * var(--note-scale))!important;padding:1px 0 calc(10px * var(--note-scale))!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-heading{gap:calc(3px * var(--note-scale))!important;flex:1 1 auto!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-kicker{font-size:calc(8px * var(--note-scale))!important;white-space:nowrap!important;letter-spacing:.12em!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-title{font-size:calc(17px * var(--note-scale))!important;white-space:nowrap!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-tools{gap:calc(3px * var(--note-scale))!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-total{font-size:calc(21px * var(--note-scale))!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-item{padding:calc(8px * var(--note-scale)) 0 calc(3px * var(--note-scale))!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-item+.dw2m-inline-note-item{margin-top:calc(8px * var(--note-scale))!important;padding-top:calc(8px * var(--note-scale))!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-foot{margin:0 0 calc(2px * var(--note-scale))!important;gap:calc(5px * var(--note-scale))!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-stamp{gap:calc(7px * var(--note-scale))!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-index{font-size:calc(12px * var(--note-scale))!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-date{font-size:calc(10px * var(--note-scale))!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-text{font-size:calc(14px * var(--note-scale))!important}
+body>.dw2m-inline-note-popup :is(.dw2m-inline-note-close,.dw2m-inline-note-edit,.dw2m-inline-note-settings){width:max(26px,calc(30px * var(--note-scale)))!important;height:max(28px,calc(30px * var(--note-scale)))!important;min-width:max(26px,calc(30px * var(--note-scale)))!important;min-height:max(28px,calc(30px * var(--note-scale)))!important;max-width:none!important;padding:0!important;margin:0!important;display:grid!important;place-items:center!important;flex:none!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--note-muted)!important;touch-action:manipulation!important}
+body>.dw2m-inline-note-popup :is(.dw2m-inline-note-close,.dw2m-inline-note-edit,.dw2m-inline-note-settings) svg{width:calc(15px * var(--note-scale))!important;height:calc(15px * var(--note-scale))!important;display:block!important;stroke:currentColor!important;fill:none!important;pointer-events:none!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-settings>span:empty{display:none!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-settings[aria-expanded=true]{color:var(--note-fg)!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-controls{display:flex!important;flex-direction:column!important;flex-shrink:0!important;gap:8px!important;padding:11px 0!important;border-bottom:1px solid var(--note-line)!important;touch-action:pan-y!important;-webkit-user-select:none!important;user-select:none!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-controls[hidden]{display:none!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-control{display:flex!important;flex-direction:column!important;gap:3px!important;margin:0!important;padding:0!important;color:var(--note-muted)!important;font:11px/1.4 -apple-system,BlinkMacSystemFont,sans-serif!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-control-label{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:4px!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-value{font-variant-numeric:tabular-nums!important;color:var(--note-fg)!important}
+body>.dw2m-inline-note-popup input.dw2m-inline-note-range{appearance:auto!important;-webkit-appearance:auto!important;display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;height:24px!important;min-height:24px!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;accent-color:var(--dw2m-accent,#a99b90)!important;touch-action:none!important;pointer-events:auto!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-control-actions{display:flex!important;justify-content:flex-end!important;gap:8px!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-control-actions button{min-height:28px!important;padding:3px 9px!important;border:1px solid var(--note-line)!important;border-radius:8px!important}
