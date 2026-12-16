@@ -640,3 +640,8 @@ body>.dw2m-inline-note-popup .dw2m-inline-note-control-actions button{min-height
 #dw2m-root .dw2m-toolbar.dw2m-android-selection:not([hidden]) .dw2m-btn{
   -webkit-user-select:none!important;user-select:none!important;
 }
+
+/* v0.4.30 · private selection diagnostics */
+#dw2m-settings .dw2m-selection-diagnostics{margin-top:10px;font-size:11px;color:inherit}
+#dw2m-settings .dw2m-selection-diagnostics summary{cursor:pointer;opacity:.75}
+#dw2m-settings .dw2m-selection-report{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font:11px/1.6 monospace;color:inherit;background:transparent;padding:5px 0;margin:4px 0}
