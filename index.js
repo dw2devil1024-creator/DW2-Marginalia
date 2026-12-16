@@ -338,7 +338,18 @@ const runtime = function runtime(C){
  const excluded="script,style,iframe,button,input,textarea,select,details,summary,[hidden],.displayNone,.mes_reasoning,.mes_reasoning_header,[contenteditable=true]";
  function clean(b,r){if(textBody(r.startContainer)!==b||textBody(r.endContainer)!==b)return false;return ! $$(excluded,b).some(n=>r.intersectsNode(n));}
  function captureFormat(b,start,end){const out=[];try{const walker=d.createTreeWalker(b,NodeFilter.SHOW_TEXT);let node,offset=0;while((node=walker.nextNode())){const next=offset+node.length;if(offset>=end)break;if(next>start){const parent=node.parentElement,italic=!!parent?.closest("em,i"),strike=!!parent?.closest("del,s,strike");if(italic||strike){const item={start:Math.max(start,offset)-start,end:Math.min(end,next)-start,italic,strike},prev=out[out.length-1];if(prev&&prev.end===item.start&&prev.italic===italic&&prev.strike===strike)prev.end=item.end;else out.push(item);}}offset=next;if(out.length>=500)break;}}catch{}return out;}
- function readableMessage(m,n){if(m.getAttribute("is_system")!=="true")return true;const message=ctx()?.chat?.[Number(n)];return message?.extra?.dw2LittleThingsAutoHidden===true&&message.role!=="tool"&&message.extra?.isSmallSys!==true&&!m.matches(".smallSysMes,.toolCall,[data-message-role=tool]");}
+ function readableMessage(m,n){
+  if(!m)return false;
+  const message=ctx()?.chat?.[Number(n)],extra=message?.extra||{},role=String(message?.role||m.getAttribute("data-message-role")||"").toLowerCase();
+  const systemName=v=>/^(?:sillytavern|tauritavern)\s+system$/i.test(String(v||"").trim());
+  const systemType=/^(?:help|welcome|empty|generic|comment|slash_commands|formatting|hotkeys|macros|welcome_prompt|assistant_note|assistant_message)$/i;
+  if(m.matches(".smallSysMes,.toolCall,[data-message-role=tool]")||extra.isSmallSys===true||Array.isArray(extra.tool_invocations)||Array.isArray(message?.tool_calls)||role==="tool"||role==="system"||systemName(message?.name)||systemName(m.getAttribute("ch_name"))||systemType.test(String(extra.type||m.getAttribute("type")||"")))return false;
+  if(m.getAttribute("is_system")!=="true"&&message?.is_system!==true)return true;
+  // TT /hide uses is_system for prompt exclusion, including imported legacy chats.
+  // Do not require the optional Little Things ownership marker.
+  if(message){if(typeof message.mes!=="string"||!message.mes.trim())return false;if(typeof message.is_user==="boolean"&&String(message.name||"").trim())return true;if(role==="user"||role==="assistant")return true;}
+  return extra.dw2LittleThingsAutoHidden===true;
+ }
  function capture(b,r){const i=identity(),m=b?.closest(".mes[mesid]"),n=m?.getAttribute("mesid");if(!i||!m||!b.isConnected||!/^\d+$/.test(n||"")||!clean(b,r))return null;
   if(!readableMessage(m,n)||b.getAttribute("aria-busy")==="true")return null;
   const all=d.createRange();all.selectNodeContents(b);const text=all.toString(),pre=d.createRange();pre.selectNodeContents(b);pre.setEnd(r.startContainer,r.startOffset);
@@ -972,7 +983,7 @@ const runtime = function runtime(C){
  dispose.open=()=>openList();dispose.settings=()=>openSettings("panel");dispose.selectionReport=selectionReport;dispose.manual=()=>{openList();startManual();};w[slot]=dispose;return dispose;
 };
 // The settings drawer is deliberately independent of the reading runtime.
-const MODULE_KEY="DW2_MARGINALIA_ENABLED_V1",MODULE_VERSION="0.4.30";
+const MODULE_KEY="DW2_MARGINALIA_ENABLED_V1",MODULE_VERSION="0.4.31";
 const SHELL_SLOT=Symbol.for("dw2.marginalia.settings");
 let dispose=null,settingsShell=null,activationEpoch=0;
 function moduleEnabled(){try{return window.localStorage.getItem(MODULE_KEY)!=="0";}catch{return true;}}
