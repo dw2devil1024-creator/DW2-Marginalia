@@ -547,3 +547,32 @@ body>.dw2m-inline-note-popup :is(.dw2m-inline-note-close,.dw2m-inline-note-edit)
 body>.dw2m-inline-note-popup :is(.dw2m-inline-note-close,.dw2m-inline-note-edit) svg{width:15px!important;height:15px!important;display:block!important;stroke:currentColor!important;fill:none!important;pointer-events:none!important}
 body>.dw2m-inline-note-popup :is(.dw2m-inline-note-close,.dw2m-inline-note-edit)>span:empty{display:none!important}
 body>.dw2m-inline-note-popup :is(.dw2m-inline-note-close,.dw2m-inline-note-edit):active{color:var(--note-fg)!important}
+
+
+/* v0.4.23 · configurable, draggable annotation window.
+   The scrolling pins and the existing optical rim remain untouched. */
+body>.dw2m-inline-note-popup{
+  --note-fg:var(--dw2m-fg,#f4f2f5);
+  --note-muted:var(--dw2m-muted,#c3bfc8);
+  --note-solid:var(--dw2m-bg,#29272e);
+}
+body>.dw2m-inline-note-popup[data-ui-theme=light]{
+  --note-fg:var(--dw2m-fg,#27242d);
+  --note-muted:var(--dw2m-muted,#65616b);
+  --note-solid:var(--dw2m-bg,#f6f3f6);
+}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  body>.dw2m-inline-note-popup:not([hidden]){
+    background:linear-gradient(rgba(var(--note-wash-rgb),var(--note-wash)),rgba(var(--note-wash-rgb),var(--note-wash))),rgba(var(--note-rgb),var(--note-opacity))!important;
+    background:linear-gradient(rgba(var(--note-wash-rgb),var(--note-wash)),rgba(var(--note-wash-rgb),var(--note-wash))),color-mix(in srgb,var(--dw2m-bg,var(--note-solid)) var(--note-tint-percent,78%),transparent)!important;
+    -webkit-backdrop-filter:blur(var(--note-blur)) saturate(112%)!important;
+    backdrop-filter:blur(var(--note-blur)) saturate(112%)!important;
+  }
+}
+body>.dw2m-inline-note-popup .dw2m-inline-note-head{
+  flex-shrink:0!important;touch-action:none!important;cursor:grab!important;
+  -webkit-user-select:none!important;user-select:none!important;
+}
+body>.dw2m-inline-note-popup[data-dragging=true] .dw2m-inline-note-head{cursor:grabbing!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-item{flex-shrink:0!important}
+body>.dw2m-inline-note-popup .dw2m-inline-note-tools{touch-action:none!important}
