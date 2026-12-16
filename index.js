@@ -280,7 +280,7 @@ const runtime = function runtime(C){
  function syncAppearance(pref=appearancePref){appearancePref=pref;let mode=pref,vars={};try{if(pref==="system")mode=systemScheme.matches?"dark":"light";else if(Object.hasOwn(panelPalettes,pref)){const p=panelPalettes[pref],result=EA.palette(p.fg,[p.bg],p.accent,systemScheme.matches);mode=result.mode;vars=result.vars;}else if(pref==="auto"){const rs=w.getComputedStyle(d.documentElement),bs=w.getComputedStyle(d.body||d.documentElement);const read=k=>rs.getPropertyValue(k).trim()||bs.getPropertyValue(k).trim();const control=d.querySelector("#themes"),cs=control?w.getComputedStyle(control):null;
  const result=EA.palette(read("--SmartThemeBodyColor")||cs?.color||bs.color,[read("--SmartThemeBlurTintColor"),cs?.backgroundColor,read("--SmartThemeChatTintColor"),read("--SmartThemeFastUIBGColor")],read("--SmartThemeQuoteColor")||read("--SmartThemeEmColor"),systemScheme.matches);mode=result.mode;vars=result.vars;}}catch{mode=pref==="light"?"light":pref==="system"?(systemScheme.matches?"dark":"light"):"dark";}
  const signature=JSON.stringify([mode,vars]);if(signature===themeSignature)return;themeSignature=signature;for(const k of themeVars)root.style.removeProperty(k);themeVars=Object.keys(vars);for(const [k,v] of Object.entries(vars))root.style.setProperty(k,v);root.dataset.uiTheme=mode;}
- function scheduleAppearance(){if(themeFrame)return;themeFrame=w.requestAnimationFrame(()=>{themeFrame=0;syncAppearance();});}
+ function scheduleAppearance(){if(signal.aborted||themeFrame)return;themeFrame=w.requestAnimationFrame(()=>{themeFrame=0;syncAppearance();});}
  syncAppearance();
  function syncPanelSize(value=prefs.panelSize){const m=panelSizeMetrics(value);if(m.percent===100){delete root.dataset.panelCompact;for(const key of ["--dw2m-panel-percent","--dw2m-panel-journal-width","--dw2m-panel-settings-width","--dw2m-panel-settings-height"])root.style.removeProperty(key);return;}root.dataset.panelCompact="true";root.style.setProperty("--dw2m-panel-percent",m.percent+"%");root.style.setProperty("--dw2m-panel-journal-width",m.journalWidth+"px");root.style.setProperty("--dw2m-panel-settings-width",m.settingsWidth+"px");root.style.setProperty("--dw2m-panel-settings-height",m.settingsHeight+"px");}
  syncPanelSize();
@@ -355,8 +355,8 @@ const runtime = function runtime(C){
  function close(){clearCard();overlay.hidden=true;scheduleGradientMarks();launcher.setAttribute("aria-expanded","false");editing=false;main.replaceChildren();try{if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});}catch{}}
  function openList(){resetSelection();read();editing=false;displayLimit=40;show();render();}
  function openFromControl(ev){ev?.preventDefault();ev?.stopPropagation();try{if(overlay.hidden){inspectSelection();if(pending){openCard({...pending});return;}openList();}}catch(err){console.error("[DW2 Marginalia] open failed",err);show();main.replaceChildren(el("div","dw2m-empty","手札打开失败："+String(err?.message||err)),button("重试",()=>{close();openFromControl();}));tip("打开失败，请截图反馈");}}
- let menuEntry=null,settingsEntry=null;
- function installEntries(){const menu=d.getElementById("extensionsMenu");if(menu&&!menuEntry?.isConnected){menuEntry=el("div","list-group-item flex-container flexGap5 interactable");menuEntry.id="dw2m-menu-open";menuEntry.tabIndex=0;menuEntry.setAttribute("role","button");const icon=el("i","fa-solid fa-book-open");icon.setAttribute("aria-hidden","true");menuEntry.append(icon,el("span","","Marginalia · 页间拾语"));on(menuEntry,"click",openFromControl);on(menuEntry,"keydown",ev=>{if(ev.key==="Enter"||ev.key===" ")openFromControl(ev);});menu.append(menuEntry);}const host=d.getElementById("extensions_settings2")||d.getElementById("extensions_settings");if(host&&!settingsEntry?.isConnected){settingsEntry=el("div");settingsEntry.id="dw2m-settings";const title=el("div","","DW2 · Marginalia v0.4.25");const b=el("button","menu_button","打开页间拾语");b.type="button";on(b,"click",openFromControl);settingsEntry.append(title,b);host.append(settingsEntry);}}
+ let menuEntry=null;
+ function installEntries(){const menu=d.getElementById("extensionsMenu");if(menu&&!menuEntry?.isConnected){menuEntry=el("div","list-group-item flex-container flexGap5 interactable");menuEntry.id="dw2m-menu-open";menuEntry.tabIndex=0;menuEntry.setAttribute("role","button");const icon=el("i","fa-solid fa-book-open");icon.setAttribute("aria-hidden","true");menuEntry.append(icon,el("span","","Marginalia · 页间拾语"));on(menuEntry,"click",openFromControl);on(menuEntry,"keydown",ev=>{if(ev.key==="Enter"||ev.key===" ")openFromControl(ev);});menu.append(menuEntry);}}
  function openEditor(r,existing,fromChat=false){clearCard();resetSelection();editing=true;show();main.replaceChildren();const title=el("div","dw2m-row");title.append(button(fromChat?"‹ 正文":"‹ 手札",()=>{if(fromChat)close();else{editing=false;render();}}),el("span","dw2m-meta",r.character+" · 楼层 "+r.floor));main.append(title,el("div","dw2m-quote",r.text),el("div","dw2m-meta","我的批注"));
   const note=el("textarea","dw2m-field");note.value=r.note;note.maxLength=C.MAX;note.placeholder="记下这一刻的感想…";on(note,"input",()=>r.note=note.value);main.append(note,el("div","dw2m-meta","批注、划线与书摘分别保存，互不影响。"));
   const persistNote=()=>{if(!r.note.trim()&&!rows.some(x=>C.anchor(x)===C.anchor(r)&&x.note.trim())){tip("请先填写批注");return;}if(!canStore(r))return;if(change(old=>C.applyAction(old,r,"note",r.note.trim()?r.note:""))){tip(r.note.trim()?"批注已保存":"批注已删除");if(fromChat)close();else{editing=false;render();}}};
@@ -498,9 +498,9 @@ const runtime = function runtime(C){
    catch{}if(count>=2500)break;
   }markLayer.replaceChildren(fragment);
  }
- function scheduleGradientMarks(){if(d.hidden)return;if((overlayMarks.length||noteRanges.length||noteButtons.size)&&!markPaintFrame)markPaintFrame=w.requestAnimationFrame(paintGradientMarks);}
+ function scheduleGradientMarks(){if(signal.aborted||d.hidden)return;if((overlayMarks.length||noteRanges.length||noteButtons.size)&&!markPaintFrame)markPaintFrame=w.requestAnimationFrame(paintGradientMarks);}
  function refresh(){if(frame){w.cancelAnimationFrame(frame);frame=0;}if(!highlighter)return;clearMarks();const scope=identity()?.scope;if(!scope){clearInlineNotes();return;}const chat=$("#chat");if(!chat){clearInlineNotes();return;}const loaded=new Set($$("#chat .mes[mesid]").map(n=>Number(n.getAttribute("mesid")))),cache=new WeakMap();const groups={gold:[],rose:[],sage:[]};for(const r of rows){if(r.scope!==scope||!loaded.has(r.floor)||(r.marked===false&&(!prefs.noteMarkers||!r.note.trim())))continue;const range=findRange(r);if(!range)continue;if(prefs.noteMarkers&&r.note.trim())noteRanges.push({range,id:r.id});if(r.marked===false)continue;if(gradientRange(range,cache))overlayMarks.push({range,color:r.color});else groups[r.color].push(range);}markBank=markBank==="a"?"b":"a";let active=false;for(const c of C.colors){if(!groups[c].length)continue;const highlight=new w.Highlight(...groups[c]);w.CSS.highlights.set("dw2m-"+c+"-"+markBank,highlight);active=true;}if(active)d.body?.classList.add("dw2m-highlight-"+markBank);paintGradientMarks();}
- function schedule(){if(!d.hidden&&highlighter&&!frame)frame=w.requestAnimationFrame(refresh);}
+ function schedule(){if(!signal.aborted&&!d.hidden&&highlighter&&!frame)frame=w.requestAnimationFrame(refresh);}
  function bindChat(){const chat=$("#chat");if(observed===chat)return;observer?.disconnect();markResizeObserver?.disconnect();observed=chat;if(highlighter&&chat){observer=new MutationObserver(records=>{const own=n=>n.nodeType===1&&n.matches?.(".dw2m-inline-note-pin");const external=records.some(r=>{if((r.target.nodeType===1?r.target:r.target.parentElement)?.closest?.(".dw2m-inline-note-pin"))return false;if(r.type==="childList"){const nodes=[...r.addedNodes,...r.removedNodes];if(nodes.length&&nodes.every(own))return false;}return true;});if(external)schedule();});observer.observe(chat,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["mesid","is_system","class","style","hidden"]});if(w.ResizeObserver){markResizeObserver=new w.ResizeObserver(invalidateNoteLayout);markResizeObserver.observe(chat);}}schedule();}
  function tick(){if(d.hidden)return;syncAppearance();const currentFont=tavernFont();if(currentFont!==lastTavernFont){lastTavernFont=currentFont;notifyFont("tavern");tavernFontRefresh?.();}installEntries();const now=identity()?.scope||"";if(lastScope!==now){lastScope=now;clearInlineNotes();resetSelection();schedule();if(!overlay.hidden&&!editing&&filter==="current")render();}if(highlighter){bindChat();const st=d.querySelector("#custom-style"),rs=w.getComputedStyle(d.documentElement);const signature=[st?.textContent||"",rs.getPropertyValue("--SmartThemeBodyColor"),d.querySelector("#themes")?.value||"",currentFont].join("\n");if(signature!==markThemeSignature){markThemeSignature=signature;schedule();}else scheduleGradientMarks();}}
  // The launcher click is registered once by button().
@@ -935,14 +935,60 @@ const runtime = function runtime(C){
   refreshNow();
  }
 
- function dispose(){clearCard();markResizeObserver?.disconnect();themeObserver?.disconnect();if(themeFrame)w.cancelAnimationFrame(themeFrame);for(const t of selectionRetries)clearTimeout(t);ac.abort();for(const link of webFontLinks.values())link.remove();webFontReady.clear();fontListeners.clear();fontTasks.clear();fontSamples.clear();for(const f of fontLibrary.values())d.fonts.delete(f.face);fontLibrary.clear();fontConnection.close();templateConnection.close();clearInterval(timer);clearTimeout(toastTimer);clearTimeout(selectionTimer);observer?.disconnect();if(frame)w.cancelAnimationFrame(frame);clearMarks();clearInlineNotes();notePopup.remove();menuEntry?.remove();settingsEntry?.remove();root.remove();if(w[slot]===dispose)delete w[slot];}
- w[slot]=dispose;return dispose;
+ function dispose(){if(signal.aborted)return;commitNoteControls();clearCard();markResizeObserver?.disconnect();themeObserver?.disconnect();if(themeFrame)w.cancelAnimationFrame(themeFrame);for(const t of selectionRetries)clearTimeout(t);ac.abort();for(const link of webFontLinks.values())link.remove();webFontReady.clear();fontListeners.clear();fontTasks.clear();fontSamples.clear();for(const f of fontLibrary.values())d.fonts.delete(f.face);fontLibrary.clear();fontConnection.close();templateConnection.close();clearInterval(timer);clearTimeout(toastTimer);clearTimeout(selectionTimer);observer?.disconnect();if(frame)w.cancelAnimationFrame(frame);clearMarks();clearInlineNotes();notePopup.remove();menuEntry?.remove();root.remove();if(w[slot]===dispose)delete w[slot];}
+ dispose.open=()=>openList();dispose.settings=()=>openSettings("panel");w[slot]=dispose;return dispose;
 };
-let dispose = null;
-export async function activate(){
- await (window.__TAURITAVERN__?.ready ?? window.__TAURITAVERN_MAIN_READY__);
- if(!window.__TAURITAVERN__?.api?.chat?.current?.ref){console.warn("[DW2 Marginalia] TT ChatRef unavailable");return;}
- dispose?.();dispose=runtime(core());
+// The settings drawer is deliberately independent of the reading runtime.
+const MODULE_KEY="DW2_MARGINALIA_ENABLED_V1",MODULE_VERSION="0.4.26";
+const SHELL_SLOT=Symbol.for("dw2.marginalia.settings");
+let dispose=null,settingsShell=null,activationEpoch=0;
+function moduleEnabled(){try{return window.localStorage.getItem(MODULE_KEY)!=="0";}catch{return true;}}
+function stopReading(){const old=dispose;dispose=null;old?.();}
+function startReading(){if(!dispose){if(!window.__TAURITAVERN__?.api?.chat?.current?.ref)throw Error("TT ChatRef 不可用");dispose=runtime(core());}}
+function setReadingEnabled(enabled){
+ const before=moduleEnabled();
+ if(enabled===before&&!!dispose===enabled)return;
+ try{window.localStorage.setItem(MODULE_KEY,enabled?"1":"0");if(enabled)startReading();else stopReading();}
+ catch(err){try{window.localStorage.setItem(MODULE_KEY,before?"1":"0");}catch{}throw err;}
 }
-export function disable(){dispose?.();dispose=null;}
+function mountModuleSettings(){
+ const w=window,d=document,ac=new AbortController(),signal=ac.signal;
+ const el=(tag,cls,text)=>{const n=d.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+ const on=(n,type,fn)=>n.addEventListener(type,fn,{signal});
+ const panel=el("div");panel.id="dw2m-settings";panel.dataset.dw2NoDock="true";
+ const drawer=el("div","inline-drawer"),top=el("div","dw2m-settings-top"),header=el("div","inline-drawer-toggle inline-drawer-header"),title=el("div","dw2m-settings-title-group"),icon=el("div","inline-drawer-icon fa-solid fa-circle-chevron-down down"),content=el("div","inline-drawer-content");
+ content.id="dw2m-settings-content";content.style.display="none";header.tabIndex=0;header.setAttribute("role","button");header.setAttribute("aria-expanded","false");header.setAttribute("aria-controls",content.id);icon.setAttribute("aria-hidden","true");
+ title.append(el("b","","DW2 · Marginalia"),el("span","dw2m-settings-byline","S.A. · DW2"));header.append(title,icon);
+ const switchLabel=el("label","dw2m-module-switch"),check=el("input"),track=el("span","dw2m-module-track");check.type="checkbox";check.setAttribute("aria-label","启用页间拾语");switchLabel.title="开启 / 关闭页间拾语";track.setAttribute("aria-hidden","true");switchLabel.append(check,track);
+ const status=el("small","dw2m-settings-status"),actions=el("div","dw2m-settings-actions"),open=el("button","menu_button","打开页间拾语"),settings=el("button","menu_button","面板设置"),guide=el("small","dw2m-settings-guide","书摘 · 划线 · 批注 · 私人手札。关闭功能不会删除记录、字体、模板或设置。");
+ open.type=settings.type="button";actions.append(open,settings);content.append(status,actions,guide);top.append(header,switchLabel);drawer.append(top,content);panel.append(drawer);
+ function refreshStatus(error=""){const running=!!dispose;check.checked=running;open.disabled=settings.disabled=!running;status.textContent=error||("V"+MODULE_VERSION+" · "+(running?"已开启":"已关闭"));status.dataset.error=error?"true":"false";}
+ function toggleDrawer(ev){ev?.preventDefault();ev?.stopPropagation();const expand=content.style.display==="none";content.style.display=expand?"block":"none";header.setAttribute("aria-expanded",String(expand));icon.classList.toggle("down",!expand);}
+ on(header,"click",toggleDrawer);on(header,"keydown",ev=>{if(ev.key==="Enter"||ev.key===" ")toggleDrawer(ev);});
+ on(switchLabel,"click",ev=>ev.stopPropagation());
+ on(check,"change",()=>{try{setReadingEnabled(check.checked);refreshStatus();}catch(err){refreshStatus("操作失败："+String(err?.message||err));if(content.style.display==="none")toggleDrawer();}});
+ on(open,"click",ev=>{ev.preventDefault();ev.stopPropagation();if(dispose)dispose.open();});
+ on(settings,"click",ev=>{ev.preventDefault();ev.stopPropagation();if(dispose)dispose.settings();});
+ // Keep the same native settings host and place directly after Story Archive when present.
+ function attach(){const host=d.getElementById("extensions_settings2")||d.getElementById("extensions_settings");if(!host)return;const story=d.getElementById("jd-bookshelf-settings");if(story?.parentElement===host){if(story.nextElementSibling!==panel)story.after(panel);}else if(panel.parentElement!==host)host.append(panel);}
+ attach();refreshStatus();
+ // Only the settings shell is watched while disabled. No chat scans or rendering.
+ const observer=new MutationObserver(()=>{if(!panel.isConnected){attach();return;}const story=d.getElementById("jd-bookshelf-settings");if(story?.parentElement===panel.parentElement&&story.nextElementSibling!==panel)attach();});
+ observer.observe(d.body,{childList:true,subtree:true});
+ const close=()=>{ac.abort();observer.disconnect();panel.remove();if(w[SHELL_SLOT]===close)delete w[SHELL_SLOT];};
+ w[SHELL_SLOT]?.();w[SHELL_SLOT]=close;
+ return {close,refreshStatus};
+}
+export async function activate(){
+ const epoch=++activationEpoch;
+ await (window.__TAURITAVERN__?.ready??window.__TAURITAVERN_MAIN_READY__);
+ if(epoch!==activationEpoch)return;
+ stopReading();settingsShell?.close();settingsShell=null;
+ // Remove an older live instance if TT imports this module with a new cache key.
+ window[Symbol.for("dw2.marginalia.runtime")]?.();
+ window[SHELL_SLOT]?.();
+ settingsShell=mountModuleSettings();
+ if(moduleEnabled()){try{startReading();settingsShell.refreshStatus();}catch(err){console.error("[DW2 Marginalia] activate",err);settingsShell.refreshStatus("启动失败："+String(err?.message||err));}}
+}
+export function disable(){++activationEpoch;stopReading();settingsShell?.close();settingsShell=null;}
 export const clean=disable;
